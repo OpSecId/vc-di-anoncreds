@@ -1,0 +1,14 @@
+[
+  {
+    "credential": 0,
+    "revealedReferents": [
+      "attr_name",
+      "attr_degree"
+    ],
+    "unrevealedReferents": [
+      "attr_major"
+    ],
+    "predicateReferents": [],
+    "timestamp": null
+  }
+]

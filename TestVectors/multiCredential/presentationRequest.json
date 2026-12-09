@@ -1,0 +1,37 @@
+{
+  "nonce": "875900036937437870664350",
+  "name": "employment-and-degree",
+  "version": "1.0",
+  "requested_attributes": {
+    "attr_degree": {
+      "name": "degree",
+      "restrictions": {
+        "cred_def_id": "did:example:university/anoncreds/v0/CLAIM_DEF/degree/default"
+      },
+      "non_revoked": null
+    },
+    "attr_role": {
+      "names": [
+        "role",
+        "department"
+      ],
+      "restrictions": {
+        "cred_def_id": "did:example:employer/anoncreds/v0/CLAIM_DEF/badge/default"
+      },
+      "non_revoked": null
+    }
+  },
+  "requested_predicates": {
+    "pred_year": {
+      "name": "year",
+      "p_type": "<=",
+      "p_value": 2022,
+      "restrictions": {
+        "cred_def_id": "did:example:university/anoncreds/v0/CLAIM_DEF/degree/default"
+      },
+      "non_revoked": null
+    }
+  },
+  "non_revoked": null,
+  "ver": "1.0"
+}

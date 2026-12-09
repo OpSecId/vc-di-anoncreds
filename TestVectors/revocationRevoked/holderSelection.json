@@ -1,0 +1,13 @@
+[
+  {
+    "credential": 0,
+    "revealedReferents": [
+      "attr_degree"
+    ],
+    "unrevealedReferents": [],
+    "predicateReferents": [
+      "pred_age"
+    ],
+    "timestamp": 1767229200
+  }
+]

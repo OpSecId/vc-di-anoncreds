@@ -1,0 +1,11 @@
+[
+  {
+    "credential": 0,
+    "revealedReferents": [
+      "attr_year"
+    ],
+    "unrevealedReferents": [],
+    "predicateReferents": [],
+    "timestamp": null
+  }
+]

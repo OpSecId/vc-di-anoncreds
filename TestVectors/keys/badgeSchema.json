@@ -1,0 +1,10 @@
+{
+  "name": "EmployeeBadge",
+  "version": "1.0",
+  "attrNames": [
+    "name",
+    "role",
+    "department"
+  ],
+  "issuerId": "did:example:employer"
+}

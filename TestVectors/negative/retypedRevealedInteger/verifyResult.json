@@ -1,0 +1,6 @@
+{
+  "original": "true",
+  "retyped": "true",
+  "expected": "accept",
+  "note": "year 2020 (number) and \"2020\" (string) encode to the same value, so both verify."
+}

@@ -1,0 +1,98 @@
+[
+  {
+    "name": "tamperedRevealedValue",
+    "description": "A revealed attribute value is changed.",
+    "presentationRequest": "derivedPredicate/presentationRequest.json",
+    "presentation": "negative/tamperedRevealedValue/presentation.json",
+    "expected": "reject",
+    "anoncredsRs": "true"
+  },
+  {
+    "name": "missingPredicateMarker",
+    "description": "The predicate marker (age: true) is removed from credentialSubject.",
+    "presentationRequest": "derivedPredicate/presentationRequest.json",
+    "presentation": "negative/missingPredicateMarker/presentation.json",
+    "expected": "reject",
+    "anoncredsRs": "error: Presentation does not contain predicate age"
+  },
+  {
+    "name": "wrongCredentialProofPurpose",
+    "description": "The derived credential proof uses proofPurpose authentication.",
+    "presentationRequest": "derivedPredicate/presentationRequest.json",
+    "presentation": "negative/wrongCredentialProofPurpose/presentation.json",
+    "expected": "reject",
+    "anoncredsRs": "error: DataIntegrityProof contains unexpected proof purpose (Authentication), expected AssertionMethod"
+  },
+  {
+    "name": "wrongPresentationProofPurpose",
+    "description": "The presentation proof uses proofPurpose assertionMethod.",
+    "presentationRequest": "derivedPredicate/presentationRequest.json",
+    "presentation": "negative/wrongPresentationProofPurpose/presentation.json",
+    "expected": "reject",
+    "anoncredsRs": "error: DataIntegrityProof contains unexpected proof purpose (AssertionMethod), expected Authentication"
+  },
+  {
+    "name": "wrongProofValueTag",
+    "description": "The derived credential proofValue carries tag 3 (presentation proof) instead of tag 2.",
+    "presentationRequest": "derivedPredicate/presentationRequest.json",
+    "presentation": "negative/wrongProofValueTag/presentation.json",
+    "expected": "reject",
+    "anoncredsRs": "error: DataIntegrityProof does not contain credential presentation proof"
+  },
+  {
+    "name": "unknownCryptosuite",
+    "description": "The derived credential proof names a different cryptosuite.",
+    "presentationRequest": "derivedPredicate/presentationRequest.json",
+    "presentation": "negative/unknownCryptosuite/presentation.json",
+    "expected": "reject",
+    "anoncredsRs": "true"
+  },
+  {
+    "name": "missingUndefinedTermsContext",
+    "description": "The derived credential's @context holds only the VC v2 context, so its credentialSubject names are undefined.",
+    "presentationRequest": "derivedPredicate/presentationRequest.json",
+    "presentation": "negative/missingUndefinedTermsContext/presentation.json",
+    "expected": "reject",
+    "anoncredsRs": "true"
+  },
+  {
+    "name": "corruptedPresentationProofValue",
+    "description": "One bit of the presentation proofValue is flipped.",
+    "presentationRequest": "derivedPredicate/presentationRequest.json",
+    "presentation": "negative/corruptedPresentationProofValue/presentation.json",
+    "expected": "reject",
+    "anoncredsRs": "false"
+  },
+  {
+    "name": "wrongNonce",
+    "description": "The presentation is verified against a request with a different nonce.",
+    "presentationRequest": "negative/wrongNonce/presentationRequest.json",
+    "presentation": "negative/wrongNonce/presentation.json",
+    "expected": "reject",
+    "anoncredsRs": "false"
+  },
+  {
+    "name": "alteredChallengeProperty",
+    "description": "The presentation proof's challenge property is changed. The CL proof binds the request nonce, not this property, so the verifier has to compare the two.",
+    "presentationRequest": "derivedPredicate/presentationRequest.json",
+    "presentation": "negative/alteredChallengeProperty/presentation.json",
+    "expected": "reject",
+    "anoncredsRs": "true"
+  },
+  {
+    "name": "alteredIssuerProperty",
+    "description": "The derived credential's issuer property is changed. The issuer is not signed; the verifier compares it with the credential definition's issuerId.",
+    "presentationRequest": "derivedPredicate/presentationRequest.json",
+    "presentation": "negative/alteredIssuerProperty/presentation.json",
+    "expected": "reject",
+    "anoncredsRs": "error: Inconsistent issuer ID"
+  },
+  {
+    "name": "alteredTypeProperty",
+    "description": "The derived credential's type gains an extra value. The shape is valid, but type is not signed, so verifiers must not rely on it.",
+    "presentationRequest": "derivedPredicate/presentationRequest.json",
+    "presentation": "negative/alteredTypeProperty/presentation.json",
+    "expected": "accept",
+    "anoncredsRs": "true"
+  }
+]

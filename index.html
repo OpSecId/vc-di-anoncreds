@@ -1,829 +1,1518 @@
 <!DOCTYPE html>
-<html lang="en">
+<html>
   <head>
-    <meta charset="utf-8" />
-    <title>AnonCreds Data Integrity Cryptosuites</title>
+    <title>Data Integrity AnonCreds Cryptosuite v1.0</title>
+    <meta http-equiv="Content-Type" content="text/html;charset=utf-8"/>
     <script src="https://www.w3.org/Tools/respec/respec-w3c" class="remove"></script>
-    <script class="remove">
-      // See https://github.com/speced/respec — no need to fork ReSpec.
+    <script type="text/javascript" class="remove">
       const respecConfig = {
-        specStatus: "ED",
+        specStatus: "unofficial",
         shortName: "vc-di-anoncreds",
-        subtitle: "AnonCreds Data Integrity Cryptosuites",
-        edDraftURI: "https://opsecid.github.io/vc-di-anoncreds/",
-        publishDate: "2026-06-16",
-        github: "https://github.com/OpSecId/vc-di-anoncreds",
-        editors: [
-          {
-            name: "TBD",
-            company: "AnonCreds Community",
-          },
-        ],
+        subtitle: "Securing Verifiable Credentials with AnonCreds CL Signatures",
+        editors: [{
+          name: "Patrick St-Louis",
+          company: "Digital Bazaar", companyURL: "https://www.digitalbazaar.com/"
+        }],
         maxTocLevel: 4,
-        lint: { "informative-dfn": false },
-        xref: [
-          "RFC2119",
-          "RFC8174",
-          "RFC8949",
-          "VC-DATA-MODEL",
-          "VC-DATA-MODEL-2.0",
-          "VC-DATA-INTEGRITY",
-          "CID-1.0",
-        ],
+        xref: ["INFRA", "VC-DATA-INTEGRITY"],
         localBiblio: {
-          ANONCREDS: {
-            title: "AnonCreds Specification",
-            href: "https://anoncreds.github.io/anoncreds-spec/",
-            publisher: "Hyperledger AnonCreds",
+          "ANONCREDS-SPEC": {
+            title: "AnonCreds Specification v1.0",
+            href: "https://hyperledger.github.io/anoncreds-spec/",
+            authors: ["Stephen Curran", "Artur Philipp", "Hakan Yildiz",
+              "Sam Curren", "Victor Martinez Jurado", "Aritra Bhaduri",
+              "Artem Ivanov"],
+            publisher: "Hyperledger Foundation",
+            status: "Draft"
           },
           "ANONCREDS-RS": {
-            title: "anoncreds-rs W3C representation design",
-            href: "https://github.com/hyperledger/anoncreds-rs/blob/main/docs/design/w3c/w3c-representation.md",
-            publisher: "Hyperledger",
+            title: "anoncreds-rs: AnonCreds Rust library",
+            href: "https://github.com/anoncreds/anoncreds-rs",
+            publisher: "Hyperledger Foundation"
           },
-          MSGPACK: {
+          "ANONCREDS-RS-W3C": {
+            title: "Design for W3C representation of AnonCreds credentials and presentation",
+            href: "https://github.com/anoncreds/anoncreds-rs/blob/main/docs/design/w3c/w3c-representation.md",
+            publisher: "Hyperledger Foundation"
+          },
+          "MESSAGEPACK": {
             title: "MessagePack specification",
             href: "https://github.com/msgpack/msgpack/blob/master/spec.md",
+            authors: ["Sadayuki Furuhashi"]
           },
-        },
+          "CL-SIGNATURES": {
+            title: "A Signature Scheme with Efficient Protocols",
+            href: "https://doi.org/10.1007/3-540-36413-7_20",
+            authors: ["Jan Camenisch", "Anna Lysyanskaya"],
+            publisher: "Security in Communication Networks (SCN 2002), LNCS 2576",
+            date: "2002"
+          },
+          "CKS-ACCUMULATOR": {
+            title: "An Accumulator Based on Bilinear Maps and Efficient Revocation for Anonymous Credentials",
+            href: "https://doi.org/10.1007/978-3-642-00468-1_27",
+            authors: ["Jan Camenisch", "Markulf Kohlweiss", "Claudio Soriente"],
+            publisher: "Public Key Cryptography (PKC 2009), LNCS 5443",
+            date: "2009"
+          }
+        }
       };
     </script>
     <style>
-      pre.json { font-size: 0.85em; }
-      table.parameters { border-collapse: collapse; width: 100%; }
-      table.parameters th, table.parameters td {
-        border: 1px solid #ccc;
-        padding: 0.4em 0.6em;
-        vertical-align: top;
-      }
-      ol.algorithm {
-        counter-reset: numsection;
-        list-style-type: none;
-      }
-      ol.algorithm li {
-        margin: 0.5em 0;
-      }
-      ol.algorithm li:before {
-        font-weight: bold;
-        counter-increment: numsection;
-        content: counters(numsection, ".") ") ";
-      }
+      table.simple td code { white-space: nowrap; }
+      pre.vector { max-height: 32em; overflow: auto; }
     </style>
   </head>
   <body>
     <section id="abstract">
       <p>
-        This specification defines a Data Integrity cryptosuite for expressing
-        [[ANONCREDS]] credentials and presentations as [[VC-DATA-MODEL]] documents.
-        AnonCreds CL signatures and zero-knowledge proofs are carried in
-        <code>DataIntegrityProof</code> envelopes identified by the
-        <code>anoncreds-2023</code> cryptosuite string. CL cryptographic
-        operations remain defined by [[ANONCREDS]]; this document specifies the
-        W3C data model, <code>verificationMethod</code> binding to credential
-        definitions, and <code>proofValue</code> encoding.
+This specification describes the `anoncreds-2023` Data Integrity cryptographic
+suite. It secures [=verifiable credentials=] with AnonCreds
+Camenisch-Lysyanskaya (CL) signatures, and it secures [=verifiable
+presentations=] with zero-knowledge proofs derived from those signatures. With
+those proofs, a holder can reveal some attributes, hide others, and prove
+predicates over integer attributes. A holder can also prove that a credential
+has not been revoked. No two presentations from the same credential share a
+correlatable signature value.
       </p>
     </section>
 
     <section id="sotd">
       <p>
-        This is an editor's draft. Implementations SHOULD track
-        <a href="https://github.com/hyperledger/anoncreds-rs">anoncreds-rs</a>
-        and the examples in
-        <a href="https://github.com/OpSecId/vc-di-anoncreds/tree/main/examples">examples/</a>.
+This is an unofficial draft. It specifies the `anoncreds-2023` cryptosuite as
+implemented by [[ANONCREDS-RS]] at commit
+<a href="https://github.com/anoncreds/anoncreds-rs/commit/af3ff59f680ea89db8b86a51ee470673358539b5"><code>af3ff59</code></a>
+(2026-11-13). This draft profiles only the Verifiable Credentials Data Model
+v2.0 representation of that implementation. All test vectors in
+[[[#test-vectors]]] were produced by that implementation.
       </p>
       <p>
-        Comments and pull requests are welcome via
-        <a href="https://github.com/OpSecId/vc-di-anoncreds">GitHub</a>.
+In a few places, this specification requires a check that the implementation
+at that commit does not perform. Each one is marked with a note and backed by a
+test vector in [[[#negative-vectors]]].
       </p>
     </section>
 
-    <section id="introduction" class="informative">
+    <!-- ============================================================ -->
+    <section class="informative">
       <h2>Introduction</h2>
       <p>
-        [[ANONCREDS]] defines Camenisch–Lysyanskaya (CL) credential issuance,
-        selective-disclosure presentations, and verification. [[VC-DATA-INTEGRITY]]
-        defines a modern proof envelope (<code>DataIntegrityProof</code>) and
-        requirements for cryptosuite specifications such as
-        <a href="https://www.w3.org/TR/vc-di-bbs/">vc-di-bbs</a>.
+AnonCreds [[ANONCREDS-SPEC]] is a verifiable credential system built on CL
+signatures [[CL-SIGNATURES]]. Its credentials contain a flat set of
+attributes. An issuer signs a credential once. The holder then creates a new,
+unlinkable zero-knowledge proof for each presentation. Each proof reveals only
+the attributes that a verifier requested and proves any requested predicates
+(for example, `age &gt;= 18`). If the credential is revocable, the proof also
+shows that it has not been revoked, using a CKS accumulator
+[[CKS-ACCUMULATOR]].
       </p>
       <p>
-        This document bridges the two: it normatively describes how AnonCreds
-        proofs appear in W3C verifiable credentials and presentations. The
-        reference encoding is implemented in
-        <a href="https://github.com/hyperledger/anoncreds-rs">anoncreds-rs</a>
-        ([[ANONCREDS-RS]]).
+This specification maps AnonCreds onto the
+[=data integrity proof=] model of [[VC-DATA-INTEGRITY]]. It defines one
+cryptosuite identifier, `anoncreds-2023`, that is used in three proof forms:
+      </p>
+      <table class="simple">
+        <thead>
+          <tr><th>Proof form</th><th>Attached to</th><th>Created by</th>
+            <th>`proofPurpose`</th><th>Tag</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>[=Base proof=]</td><td>a [=verifiable credential=]</td>
+            <td>issuer, then holder</td><td>`assertionMethod`</td><td>`1`</td></tr>
+          <tr><td>[=Derived credential proof=]</td>
+            <td>each credential in a [=verifiable presentation=]</td>
+            <td>holder</td><td>`assertionMethod`</td><td>`2`</td></tr>
+          <tr><td>[=Presentation proof=]</td>
+            <td>a [=verifiable presentation=]</td>
+            <td>holder</td><td>`authentication`</td><td>`3`</td></tr>
+        </tbody>
+      </table>
+      <p>
+The tag is the first element of the decoded `proofValue`. It tells the three
+forms apart.
+      </p>
+      <p>
+This cryptosuite does not canonicalize or hash the document, unlike
+RDF-based cryptosuites such as [[?VC-DI-ECDSA]] and [[?VC-DI-BBS]]. Its
+signature covers only the values of the attributes in `credentialSubject`.
+Other properties of a credential or presentation, including the proof options,
+are not covered. [[[#security-considerations]]] describes the checks a
+verifier performs on those properties instead.
       </p>
 
-      <section id="relation-to-legacy">
-        <h3>Relation to legacy AnonCreds W3C mapping</h3>
+      <section id="terminology">
+        <h3>Terminology</h3>
         <p>
-          The [[ANONCREDS]] document also describes
-          <code>AnonCredsProof2023</code> and
-          <code>AnonCredsPresentationProof2023</code> proof types. Those legacy
-          envelopes remain valid for existing deployments. New implementations
-          <em class="rfc2119">SHOULD</em> use <code>anoncreds-2023</code> as
-          defined here.
+This section defines the terms used in this specification. Terms such as
+<dfn data-cite="VC-DATA-MODEL-2.0#dfn-verifiable-credential">verifiable credential</dfn>,
+<dfn data-cite="VC-DATA-MODEL-2.0#dfn-verifiable-presentation">verifiable presentation</dfn>,
+<dfn data-cite="VC-DATA-MODEL-2.0#dfn-issuers">issuer</dfn>,
+<dfn data-cite="VC-DATA-MODEL-2.0#dfn-holders">holder</dfn>, and
+<dfn data-cite="VC-DATA-MODEL-2.0#dfn-verifier">verifier</dfn> are defined in
+[[VC-DATA-MODEL-2.0]]. The terms
+<dfn data-cite="VC-DATA-INTEGRITY#dfn-data-integrity-proof">data integrity proof</dfn>,
+<dfn data-cite="VC-DATA-INTEGRITY#dfn-cryptosuite">cryptographic suite</dfn>,
+<dfn data-cite="VC-DATA-INTEGRITY#dfn-verification-method">verification method</dfn>, and
+<dfn data-cite="VC-DATA-INTEGRITY#dfn-proof-purpose">proof purpose</dfn> are
+defined in [[VC-DATA-INTEGRITY]].
         </p>
-      </section>
-
-      <section id="suite-identifier">
-        <h3>Cryptosuite identifier</h3>
-        <p>
-          This specification defines one cryptosuite string:
-          <dfn data-lt="anoncreds-2023 cryptosuite">anoncreds-2023</dfn>.
-          The kind of AnonCreds proof (credential signature, per-credential
-          presentation sub-proof, or aggregated presentation proof) is determined
-          by the decoded <code>proofValue</code> (see <a href="#algorithms"></a>),
-          not by separate cryptosuite identifiers.
-        </p>
+        <dl class="termlist">
+          <dt><dfn data-lt="schemas">schema</dfn></dt>
+          <dd>
+An AnonCreds schema [[ANONCREDS-SPEC]], with an identifier, a name, a version,
+and a list of attribute names (`attrNames`).
+          </dd>
+          <dt><dfn>credential definition</dfn></dt>
+          <dd>
+An AnonCreds credential definition [[ANONCREDS-SPEC]]. It holds an issuer's
+public CL key for one [=schema=] (`value.primary`) and, if the credential is
+revocable, its public revocation key (`value.revocation`). It also names the
+issuer (`issuerId`) and the schema (`schemaId`). The matching private key is
+the <dfn>credential definition private key</dfn>.
+          </dd>
+          <dt><dfn>link secret</dfn></dt>
+          <dd>
+A large random number that only the holder knows. It is signed blindly into
+every credential the holder receives, as a hidden attribute named
+`master_secret`. Every derived proof proves knowledge of it.
+          </dd>
+          <dt><dfn>revocation registry definition</dfn></dt>
+          <dd>
+An AnonCreds revocation registry definition [[ANONCREDS-SPEC]]. It holds the
+public key of a CKS accumulator, the maximum number of credentials, and the
+location and hash of the <dfn>tails file</dfn>.
+          </dd>
+          <dt><dfn>revocation status list</dfn></dt>
+          <dd>
+A timestamped snapshot of a revocation registry. It holds the accumulator
+value and one revocation bit per credential index.
+          </dd>
+          <dt><dfn>presentation request</dfn></dt>
+          <dd>
+An AnonCreds presentation request [[ANONCREDS-SPEC]]. It holds a `nonce`, the
+`requested_attributes`, the `requested_predicates`, and an optional
+`non_revoked` interval. Each requested attribute and predicate is keyed by a
+<dfn>referent</dfn>.
+          </dd>
+          <dt><dfn>issuer identifier</dfn></dt>
+          <dd>
+The `issuer` of a credential when it is a string, or `issuer`.`id` when it is
+a map.
+          </dd>
+          <dt><dfn>encoded attribute value</dfn></dt>
+          <dd>
+The integer that a CL signature signs for an attribute. It is computed by
+[[[#encode-attribute-value]]].
+          </dd>
+          <dt><dfn>base proof</dfn></dt>
+          <dd>
+The [=data integrity proof=] an issuer attaches to a credential: a CL
+signature over the [=encoded attribute values=] and the blinded [=link
+secret=].
+          </dd>
+          <dt><dfn>derived credential proof</dfn></dt>
+          <dd>
+The [=data integrity proof=] attached to each credential in a presentation.
+It carries one CL sub-proof.
+          </dd>
+          <dt><dfn>presentation proof</dfn></dt>
+          <dd>
+The [=data integrity proof=] attached to a presentation. It carries the CL
+aggregated proof that binds all the sub-proofs to the request `nonce`.
+          </dd>
+        </dl>
       </section>
 
       <section id="conformance">
-        <h3>Conformance</h3>
         <p>
-          As well as sections marked as informative, all examples and notes in
-          this specification are non-normative. Everything else is normative.
+A <dfn class="lint-ignore">conforming proof</dfn> is any concrete expression of the data model
+that complies with the normative statements in this specification.
+Specifically, all relevant normative statements in Sections
+[[[#data-model]]] and [[[#algorithms]]] of this document MUST be enforced.
         </p>
         <p>
-          The key words <em class="rfc2119">MAY</em>, <em class="rfc2119">MUST</em>,
-          <em class="rfc2119">MUST NOT</em>, <em class="rfc2119">OPTIONAL</em>,
-          <em class="rfc2119">REQUIRED</em>, and <em class="rfc2119">SHOULD</em> in
-          this document are to be interpreted as described in [[RFC2119]]
-          [[RFC8174]] when, and only when, they appear in all capitals.
+A <dfn class="lint-ignore">conforming issuer implementation</dfn> produces
+[=base proofs=] by running [[[#create-base-proof]]].
+A <dfn class="lint-ignore">conforming holder implementation</dfn> processes
+[=base proofs=] by running [[[#process-base-proof]]] and produces derived
+proofs by running [[[#create-derived-proof]]].
+A <dfn class="lint-ignore">conforming verifier implementation</dfn> verifies
+derived proofs by running [[[#verify-derived-proof]]].
         </p>
         <p>
-          A <dfn>conforming proof</dfn> complies with the normative statements in
-          <a href="#data-model">Data Model</a>.
-        </p>
-        <p>
-          A <dfn>conforming processor</dfn> generates or verifies conforming
-          proofs and <em class="rfc2119">MUST</em> error when required properties
-          are missing or <code>proofValue</code> cannot be decoded.
+Each of these implementations MUST raise an error when given input that does
+not conform. Each MUST process every normative statement in the algorithms
+that apply to it.
         </p>
       </section>
     </section>
 
+    <!-- ============================================================ -->
     <section id="data-model">
       <h2>Data Model</h2>
       <p>
-        The following sections define verification methods and proof formats for
-        the <a>anoncreds-2023 cryptosuite</a>.
+This section specifies the data model used to express `anoncreds-2023`
+proofs, and the shape of the credentials and presentations they secure.
       </p>
 
       <section id="verification-methods">
         <h3>Verification Methods</h3>
         <p>
-          In AnonCreds, the public verification material for a credential is the
-          <dfn data-lt="credential definitions">credential definition</dfn>
-          published on a [[ANONCREDS]] verifiable data registry. Unlike
-          <code>eddsa-jcs-2022</code> or <code>bbs-2023</code>, the issuer's CL
-          public key is not typically expressed as a <code>Multikey</code> on a
-          DID document; it is resolved from the credential definition object.
+The [=verification method=] of every `anoncreds-2023` proof is a
+[=credential definition=]. The `verificationMethod` property of the proof
+MUST be the identifier of that credential definition, as a string. A verifier
+resolves the identifier to the credential definition with the AnonCreds
+method named in the identifier [[ANONCREDS-SPEC]].
         </p>
-
-        <section id="verification-method-identifier">
-          <h4>verificationMethod identifier</h4>
-          <p>
-            For proofs using the <a>anoncreds-2023 cryptosuite</a>, the
-            <code>verificationMethod</code> property of a
-            <code>DataIntegrityProof</code> <em class="rfc2119">MUST</em> be a
-            [[URL]] whose value is the <a>credential definition</a>
-            identifier (<code>cred_def_id</code>).
-          </p>
-          <p>
-            The same identifier <em class="rfc2119">MUST</em> appear inside the
-            decoded <code>proofValue</code> as <code>credDefId</code> (MessagePack
-            field <code>cred_def_id</code>) for credential and per-credential
-            presentation proofs.
-          </p>
-          <div class="example" id="example-vm">
-            <div class="example-title marker"><span>Example 1</span><span class="example-title">verificationMethod on a credential proof</span></div>
-            <pre class="json">"verificationMethod": "creddef:government"</pre>
-          </div>
-        </section>
-
-        <section id="verification-method-resolution">
-          <h4>Resolution</h4>
-          <p>
-            Dereferencing <code>verificationMethod</code> <em class="rfc2119">MUST</em>
-            yield the published credential definition for that identifier using the
-            applicable [[ANONCREDS]] AnonCreds Method on the target verifiable data
-            registry. The CL public key material in that object is used to verify
-            proofs, as described in [[ANONCREDS]] issuance and presentation
-            sections.
-          </p>
-          <p class="note">
-            This specification does not define a new JSON-LD verification method
-            <code>type</code> (such as <code>Multikey</code>). Processors resolve
-            <code>verificationMethod</code> as a credential definition identifier
-            and obtain CL keys from the registry object. A future revision may
-            define an explicit <code>AnonCredsCredentialDefinition</code>
-            verification method type for DID-based publication.
-          </p>
-        </section>
-      </section>
-
-      <section id="vc-document">
-        <h3>Verifiable Credential and Presentation Documents</h3>
         <p>
-          AnonCreds credentials and presentations are [[VC-DATA-MODEL]] JSON-LD
-          documents with the following conventions (aligned with anoncreds-rs).
+The credential definition MUST have `type` `CL`. Its `issuerId` MUST equal
+the `issuer` property of the credential. Its `schemaId` MUST equal the
+`schema_id` component of the proof value.
         </p>
-
-        <section id="context">
-          <h4>@context</h4>
-          <p>
-            Documents using the <a>anoncreds-2023 cryptosuite</a> are
-            [[VC-DATA-MODEL]] (or [[VC-DATA-MODEL-2.0]]) documents. The
-            <code>@context</code> array <em class="rfc2119">MUST</em> satisfy the
-            requirements of the applicable verifiable credentials data model
-            version, including that every term used in the document is defined
-            through one or more JSON-LD contexts as described in those
-            specifications.
-          </p>
-          <p>
-            In particular, implementers <em class="rfc2119">MUST</em> ensure that
-            <code>DataIntegrityProof</code> and its properties
-            (<code>cryptosuite</code>, <code>proofPurpose</code>,
-            <code>proofValue</code>, <code>verificationMethod</code>, and
-            <code>challenge</code> where used) are mapped to IRIs through
-            <code>@context</code> in a way that is safe for their processing
-            environment. Conforming processors that perform JSON-LD processing
-            <em class="rfc2119">SHOULD</em> run context validation as described
-            in [[VC-DATA-INTEGRITY]] or apply equivalent protections.
-          </p>
-          <p>
-            This specification does not define a dedicated AnonCreds JSON-LD
-            context and does not prescribe a fixed <code>@context</code> list.
-            Issuers and wallets choose contexts that define credential vocabulary
-            (for example issuer-dependent terms for
-            <code>credentialSubject</code> properties) alongside the base
-            verifiable credentials context for the target data model version.
-          </p>
-          <aside class="example" id="example-context-rs">
-            <p>
-              The <a href="https://github.com/hyperledger/anoncreds-rs">anoncreds-rs</a>
-              reference implementation, when generating documents, uses the
-              contexts shown in
-              <a href="https://github.com/OpSecId/vc-di-anoncreds/blob/main/examples/sample_credential.json"><code>examples/sample_credential.json</code></a>.
-              That choice is illustrative; other valid context arrangements are
-              permitted if they meet the requirements above.
-            </p>
-          </aside>
-        </section>
-
-        <section id="types">
-          <h4>type</h4>
-          <p>
-            A verifiable credential <em class="rfc2119">MUST</em> include
-            <code>VerifiableCredential</code> in <code>type</code>. A verifiable
-            presentation <em class="rfc2119">MUST</em> include
-            <code>VerifiablePresentation</code>. This specification does not
-            require an additional <code>AnonCredsCredential</code> type string;
-            AnonCreds semantics are conveyed by the <code>anoncreds-2023</code>
-            proof.
-          </p>
-        </section>
-
-        <section id="credential-body">
-          <h4>Credential body</h4>
-          <p>
-            The credential document <em class="rfc2119">MUST</em> include
-            <code>issuer</code> and <code>credentialSubject</code>. Schema and
-            credential-definition identifiers are carried inside
-            <code>proofValue</code>, not in a top-level
-            <code>credentialSchema</code> property.
-          </p>
-        </section>
-
-        <section id="presentation-body">
-          <h4>Presentation body</h4>
-          <p>
-            A presentation <em class="rfc2119">MUST</em> include
-            <code>verifiableCredential</code> as an array of credential documents.
-            Each embedded credential carries its own <code>DataIntegrityProof</code>
-            (per-credential sub-proof). The presentation <em class="rfc2119">MUST</em>
-            include a top-level <code>proof</code> with the aggregated presentation
-            proof.
-          </p>
-        </section>
+        <p class="issue" title="The presentation proof has no holder key">
+The [=presentation proof=] is not signed by a key of the holder. The holder is
+bound only by knowledge of the [=link secret=]. [[ANONCREDS-RS]] sets the
+presentation proof's `verificationMethod` to the credential definition
+identifier of the last credential in the presentation, and its source code
+calls this a temporary hack. Verifiers MUST NOT draw any conclusion from the
+`verificationMethod` of a [=presentation proof=]. A later version could define
+a verification method for the link secret.
+        </p>
       </section>
 
       <section id="proof-representations">
         <h3>Proof Representations</h3>
-
-        <section id="data-integrity-proof">
+        <section id="dataintegrityproof">
           <h4>DataIntegrityProof</h4>
           <p>
-            A proof contains the attributes specified in the Proofs section of
-            [[VC-DATA-INTEGRITY]] with the following restrictions for the
-            <a>anoncreds-2023 cryptosuite</a>.
+An `anoncreds-2023` proof follows the `DataIntegrityProof` pattern of
+[[VC-DATA-INTEGRITY]]:
+          </p>
+          <dl>
+            <dt>`type`</dt>
+            <dd>MUST be the string `DataIntegrityProof`.</dd>
+            <dt>`cryptosuite`</dt>
+            <dd>MUST be the string `anoncreds-2023`.</dd>
+            <dt>`proofPurpose`</dt>
+            <dd>
+MUST be `assertionMethod` for a [=base proof=] or a [=derived credential
+proof=], and `authentication` for a [=presentation proof=].
+            </dd>
+            <dt>`verificationMethod`</dt>
+            <dd>See [[[#verification-methods]]].</dd>
+            <dt>`proofValue`</dt>
+            <dd>
+MUST be a string produced by [[[#serialize-proof-value]]], with tag `1`, `2`,
+or `3` for a base proof, derived credential proof, or presentation proof.
+            </dd>
+            <dt>`challenge`</dt>
+            <dd>
+MUST be present in a [=presentation proof=], and MUST equal the decimal string
+of the [=presentation request=] `nonce`. MUST NOT be present in other proof
+forms.
+            </dd>
+          </dl>
+          <p>
+The optional properties `id`, `created`, `expires`, `domain`, `nonce`, and
+`previousProof` of [[VC-DATA-INTEGRITY]] MUST NOT be used. They would not be
+covered by the CL signature or proof.
           </p>
           <p>
-            The <code>verificationMethod</code> property of the proof
-            <em class="rfc2119">MUST</em> be a [[URL]] whose value is the
-            [[ANONCREDS]] credential definition identifier. Dereferencing
-            <code>verificationMethod</code> <em class="rfc2119">MUST</em> yield
-            the published credential definition as described in
-            <a href="#verification-methods"></a>.
+In a credential that holds a [=base proof=], [[ANONCREDS-RS]] writes the
+`proof` property as an array with one element. In a derived credential and in a
+presentation, it writes `proof` as a single map. Implementations MUST accept
+both forms.
           </p>
-          <p>
-            The <code>type</code> property of the proof <em class="rfc2119">MUST</em>
-            be <code>DataIntegrityProof</code>.
-          </p>
-          <p>
-            The <code>cryptosuite</code> property of the proof
-            <em class="rfc2119">MUST</em> be <code>anoncreds-2023</code>.
-          </p>
-          <p>
-            The value of the <code>proofValue</code> property of the proof
-            <em class="rfc2119">MUST</em> be an AnonCreds CL proof produced
-            according to [[ANONCREDS]] that is serialized and encoded according
-            to the procedures in <a href="#algorithms"></a>.
-          </p>
-
-          <div class="example" id="example-credential-proof-envelope">
-            <div class="example-title marker"><span>Example 2</span><span class="example-title">Credential proof envelope</span></div>
-            <pre class="json">{
-  "type": "DataIntegrityProof",
+          <pre class="example nohighlight vector" title="A base proof (proofValue shortened)">
+{
   "cryptosuite": "anoncreds-2023",
+  "type": "DataIntegrityProof",
   "proofPurpose": "assertionMethod",
-  "verificationMethod": "creddef:government",
-  "proofValue": "ukgGEqXNjaGVtYV9pZLFzY2hlbWE6Z292ZXJubWVudK..."
+  "verificationMethod": "did:example:university/anoncreds/v0/CLAIM_DEF/degree/default",
+  "proofValue": "ukgGEqXNjaGVtYV9pZNk1ZGlkOmV4YW1wbGU6dW5pdmVyc2l0eS9hbm9uY3J…"
 }</pre>
-          </div>
-
-          <div class="example" id="example-presentation-proof-envelope">
-            <div class="example-title marker"><span>Example 3</span><span class="example-title">Presentation proof envelope</span></div>
-            <pre class="json">{
-  "type": "DataIntegrityProof",
+          <pre class="example nohighlight vector" title="A presentation proof (proofValue shortened)">
+{
   "cryptosuite": "anoncreds-2023",
+  "type": "DataIntegrityProof",
   "proofPurpose": "authentication",
-  "verificationMethod": "creddef:government",
-  "challenge": "191952109004431815119609",
-  "proofValue": "ukgOBqmFnZ3JlZ2F0ZWSCpmNfaGFzaNwAI..."
+  "verificationMethod": "did:example:university/anoncreds/v0/CLAIM_DEF/degree/default",
+  "challenge": "155273288753162087304876",
+  "proofValue": "ukgOBqmFnZ3JlZ2F0ZWSCpmNfaGFzaNwAICU1zK4…"
 }</pre>
-          </div>
-        </section>
-
-        <section id="multiple-proofs">
-          <h4>Multiple proofs on credentials</h4>
-          <p>
-            A verifiable credential <code>proof</code> <em class="rfc2119">MAY</em> be an
-            array. Exactly one entry <em class="rfc2119">MUST</em> use the
-            <a>anoncreds-2023 cryptosuite</a>. Additional
-            <code>DataIntegrityProof</code> entries using other cryptosuites
-            <em class="rfc2119">MAY</em> be present; verification of non-AnonCreds proofs
-            is outside the scope of this specification.
-          </p>
         </section>
       </section>
 
-      <section id="examples">
-        <h3>Examples</h3>
+      <section id="document-shape">
+        <h3>Credential and Presentation Shape</h3>
         <p>
-          Complete documents are maintained in the repository at
-          <a href="https://github.com/OpSecId/vc-di-anoncreds/blob/main/examples/sample_credential.json"><code>examples/sample_credential.json</code></a>
-          and
-          <a href="https://github.com/OpSecId/vc-di-anoncreds/blob/main/examples/sample_presentation.json"><code>examples/sample_presentation.json</code></a>.
-          These examples are produced by the anoncreds-rs test fixtures and round-trip
-          through its serializer.
+A credential or presentation secured by this cryptosuite MUST conform to
+[[VC-DATA-MODEL-2.0]]. A credential MUST also meet the following requirement:
         </p>
+        <ul>
+          <li>
+`credentialSubject` MUST be a single map. Each member is an attribute. Its
+name MUST match an attribute name of the [=schema=] after
+[[[#attribute-common-name]]]. Its value MUST be a string or an integer in the
+range −2<sup>31</sup> to 2<sup>31</sup>−1. In a derived credential, a value
+MAY instead be the boolean `true`, which marks a proven predicate.
+          </li>
+        </ul>
+        <p class="note" title="Defining attribute names">
+Each `credentialSubject` attribute name is a term that `@context` has to
+define, as [[VC-DATA-MODEL-2.0]] requires. An issuer can define these terms in
+its own context, rely on
+`https://www.w3.org/ns/credentials/undefined-terms/v2`, or both. The vectors in
+this document use the undefined-terms context.
+        </p>
+        <p class="note" title="Unprotected properties">
+The CL signature does not cover `@context`, `type`, `issuer`, `id`, or
+`validFrom`. Whoever presents a credential can change them without breaking
+the proof. [[[#uncovered-properties]]] says what a verifier does about that.
+This cryptosuite defines no JSON-LD terms of its own. The proof terms come
+from the protected Verifiable Credentials v2.0 context.
+        </p>
+        <p class="note" title="Behavior of anoncreds-rs">
+[[ANONCREDS-RS]] at `af3ff59` always writes the `@context`
+`["https://www.w3.org/ns/credentials/v2", {"@vocab": "https://www.w3.org/ns/credentials/issuer-dependent#"}]`
+and the `type` `["VerifiableCredential"]`. Its verifier requires that inline
+`@vocab` object in a presentation's `@context`, so it rejects a presentation
+that uses the undefined-terms context or issuer-defined contexts instead. It
+does not check the `@context` of the credentials inside a presentation. It
+accepts `issuer` only as a string, not as a map. It rejects a credential or
+presentation that has a member outside its fixed set: for a credential,
+`@context`, `type`, `issuer`, `credentialSubject`, `proof`, `id`, and
+`validFrom`; for a presentation, `@context`, `type`, `verifiableCredential`,
+and `proof`.
+        </p>
+        <pre class="example nohighlight vector" title="A credential with a base proof"
+          data-include="TestVectors/base/processedCredential.json"
+          data-include-format="text"></pre>
       </section>
     </section>
 
+    <!-- ============================================================ -->
     <section id="algorithms">
       <h2>Algorithms</h2>
       <p>
-        The following algorithms describe how to serialize and verify AnonCreds proofs
-        in <code>DataIntegrityProof</code> form. CL cryptographic operations are
-        defined by [[ANONCREDS]]; this section defines the
-        <code>proofValue</code> wire format and suite binding.
+The algorithms below operate on JSON documents represented as [=maps=]. The
+CL operations (signing, proof creation, and proof verification) are those of
+[[ANONCREDS-SPEC]]. This specification gives their inputs and outputs, not
+their mathematics. Implementations SHOULD fetch and cache [=schemas=],
+[=credential definitions=], [=revocation registry definitions=], and
+[=revocation status lists=] before they run these algorithms.
       </p>
 
       <section id="instantiate-cryptosuite">
         <h3>Instantiate Cryptosuite</h3>
         <p>
-          This algorithm configures the <a>anoncreds-2023 cryptosuite</a> for use with
-          the Add Proof and Verify Proof functions in [[VC-DATA-INTEGRITY]]. The
-          algorithm takes an <code>options</code> object as input and returns a
-          <dfn>cryptosuite instance</dfn>.
+This algorithm configures a cryptographic suite for the
+<a data-cite="VC-DATA-INTEGRITY#add-proof">Add Proof</a> and
+<a data-cite="VC-DATA-INTEGRITY#verify-proof">Verify Proof</a> algorithms of
+[[VC-DATA-INTEGRITY]]. It takes an options [=map=] |options| and returns a
+<a data-cite="VC-DATA-INTEGRITY#dfn-cryptosuite-instance">cryptosuite instance</a>
+[=struct=] |cryptosuite|.
         </p>
         <ol class="algorithm">
-          <li>Initialize <code>cryptosuite</code> to an empty struct.</li>
-          <li>If <code>options.type</code> is not <code>DataIntegrityProof</code>, return
-            <code>cryptosuite</code>.</li>
-          <li>If <code>options.cryptosuite</code> is <code>anoncreds-2023</code>, then:
-            <ol>
-              <li>Set <code>cryptosuite.createProof</code> to the algorithm in
-                <a href="#create-proof-anoncreds-2023"></a>.</li>
-              <li>Set <code>cryptosuite.verifyProof</code> to the algorithm in
-                <a href="#verify-proof-anoncreds-2023"></a> (<em>to be defined</em>).</li>
+          <li>Initialize |cryptosuite| to an empty [=struct=].</li>
+          <li>If |options|.|type| does not equal `DataIntegrityProof`, return |cryptosuite|.</li>
+          <li>If |options|.|cryptosuite| is `anoncreds-2023`:
+            <ol class="algorithm">
+              <li>Set |cryptosuite|.|createProof| to the algorithm in [[[#create-base-proof]]].</li>
+              <li>Set |cryptosuite|.|verifyProof| to the algorithm in [[[#verify-derived-proof]]].</li>
             </ol>
           </li>
-          <li>Return <code>cryptosuite</code>.</li>
+          <li>Return |cryptosuite|.</li>
         </ol>
+        <p class="note" title="Inputs beyond the document">
+The AnonCreds operations need inputs that the Data Integrity interface does not
+carry. Creating a base proof needs a credential offer and a credential request.
+Verifying a derived proof needs the [=presentation request=] and the
+referenced ledger objects. Implementations pass these in |options|. A verifier
+compares the `challenge` with the request it sent, just as other cryptosuites
+compare a `challenge` with an expected value.
+        </p>
       </section>
 
       <section id="anoncreds-2023-functions">
         <h3>anoncreds-2023 Functions</h3>
 
+        <section id="encode-attribute-value">
+          <h4>encodeAttributeValue</h4>
+          <p>
+This algorithm maps an attribute value to the integer that a CL signature
+signs. Its input is a string |raw|. Its output is the decimal string of an
+integer.
+          </p>
+          <ol class="algorithm">
+            <li>
+If |raw| matches the grammar `[+-]?[0-9]+` and the integer it denotes is in
+the range −2<sup>31</sup> to 2<sup>31</sup>−1, return the shortest decimal
+string of that integer. That string has no `+` sign, no leading zeros, and a
+`-` sign only if the integer is negative.
+            </li>
+            <li>
+Otherwise, let |digest| be the SHA-256 hash of the UTF-8 bytes of |raw|.
+Return the decimal string of |digest| read as an unsigned big-endian integer.
+            </li>
+          </ol>
+          <p>
+When the attribute value in a document is a JSON number, |raw| is its decimal
+string. See [[[#vector-attribute-encoding]]] for vectors, and
+[[[#encoding-collisions]]] for what this encoding implies.
+          </p>
+        </section>
+
+        <section id="attribute-common-name">
+          <h4>attributeCommonName</h4>
+          <p>
+This algorithm gives the name under which the CL signature and proofs hold an
+attribute. Its input is a string |name|. Its output is a string.
+          </p>
+          <ol class="algorithm">
+            <li>Remove every space character (U+0020) from |name|.</li>
+            <li>Return |name| in lowercase.</li>
+          </ol>
+          <p>
+Two attribute names with the same common name MUST NOT appear in one
+`credentialSubject`.
+          </p>
+        </section>
+
+        <section id="transform-credential-subject">
+          <h4>transformCredentialSubject</h4>
+          <p>
+This algorithm is the <a data-cite="VC-DATA-INTEGRITY#dfn-transformation-algorithm">transformation algorithm</a> of this cryptosuite. Its
+input is a `credentialSubject` [=map=] |subject|. Its output is a [=map=]
+|encoded| from attribute common names to pairs of raw and encoded values.
+          </p>
+          <ol class="algorithm">
+            <li>Initialize |encoded| to an empty [=map=].</li>
+            <li>For each |name| → |value| of |subject|:
+              <ol class="algorithm">
+                <li>
+If |value| is a string, let |raw| be |value|. If |value| is an integer in the
+range of [[[#document-shape]]], let |raw| be its decimal string. Otherwise,
+raise an error.
+                </li>
+                <li>Let |key| be the result of [[[#attribute-common-name]]] with |name|.</li>
+                <li>If |encoded| contains |key|, raise an error.</li>
+                <li>
+Set |encoded|[|key|] to the pair (|raw|, the result of
+[[[#encode-attribute-value]]] with |raw|).
+                </li>
+              </ol>
+            </li>
+            <li>Return |encoded|.</li>
+          </ol>
+          <p>
+This cryptosuite has no separate <a data-cite="VC-DATA-INTEGRITY#dfn-hashing-algorithm">hashing algorithm</a>. The only hash it uses
+is the SHA-256 step of [[[#encode-attribute-value]]], and the CL signature
+signs the encoded values themselves.
+          </p>
+        </section>
+
         <section id="serialize-proof-value">
           <h4>serializeProofValue</h4>
           <p>
-            The following algorithm serializes AnonCreds proof material into a
-            <code>proofValue</code> string. Required input is a
-            <dfn data-lt="proof tag">proof tag</dfn> (integer) and a
-            <code>payload</code> object. A <code>proofValue</code> string is
-            produced as output.
+This algorithm serializes a proof value. Its inputs are an integer |tag|
+(`1`, `2`, or `3`) and a [=map=] |components|, whose members
+[[[#proof-value-components]]] lists. Its output is a string.
           </p>
-          <ol>
-            <li>Let <code>components</code> be the two-element array
-              <code>[tag, payload]</code>.</li>
-            <li>Let <code>bytes</code> be the [[MSGPACK]] encoding of
-              <code>components</code> using field names as defined in the payload
-              sections below.</li>
-            <li>Return the <dfn>multibase-base64url-no-pad</dfn> encoding of
-              <code>bytes</code> per [[CID-1.0]]: a leading <code>u</code>
-              (<code>U+0075</code>) followed by the base64url-no-pad encoding.</li>
+          <ol class="algorithm">
+            <li>Let |value| be a two-element array: |tag| and |components|.</li>
+            <li>
+Encode |value| with MessagePack [[MESSAGEPACK]] using these rules:
+              <ol>
+                <li>Encode a [=map=] as a MessagePack map whose keys are the member names, as MessagePack strings.</li>
+                <li>Omit a member whose value is absent. Encode a member whose value is null as MessagePack nil.</li>
+                <li>
+Encode each CL big number, and each byte string, as a MessagePack array of
+unsigned integers from 0 to 255. For a big number, those integers are its
+big-endian bytes with no leading zero bytes. Do not use the MessagePack `bin`
+types.
+                </li>
+                <li>Encode integers with the smallest MessagePack integer type that holds them.</li>
+              </ol>
+            </li>
+            <li>
+Return the string `u` followed by the base64url encoding, without padding
+[[RFC4648]], of the bytes from the previous step.
+            </li>
           </ol>
         </section>
 
         <section id="parse-proof-value">
           <h4>parseProofValue</h4>
           <p>
-            The following algorithm parses a <code>proofValue</code> string. Required
-            input is <code>proofValue</code>. A <code>tag</code> and
-            <code>payload</code> object are produced as output.
+This algorithm parses a proof value. Its inputs are a string |proofValue| and
+an expected tag |expectedTag|. Its output is a [=map=] |components|.
           </p>
-          <ol>
-            <li>If <code>proofValue</code> does not start with <code>u</code>, an
-              error <em class="rfc2119">MUST</em> be raised.</li>
-            <li>Let <code>bytes</code> be the base64url-no-pad decode of the substring
-              after the leading <code>u</code>.</li>
-            <li>Let <code>components</code> be the [[MSGPACK]] decode of
-              <code>bytes</code>. If <code>components</code> is not a two-element
-              array, an error <em class="rfc2119">MUST</em> be raised.</li>
-            <li>Let <code>tag</code> be <code>components[0]</code> and
-              <code>payload</code> be <code>components[1]</code>.</li>
-            <li>If <code>tag</code> is not <code>1</code>, <code>2</code>, or
-              <code>3</code>, an error <em class="rfc2119">MUST</em> be raised.</li>
-            <li>Return <code>tag</code> and <code>payload</code>.</li>
+          <ol class="algorithm">
+            <li>
+If |proofValue| does not start with `u` (U+0075), raise an error. Otherwise,
+base64url-decode the rest of |proofValue| without padding [[RFC4648]]. If that
+fails, raise an error.
+            </li>
+            <li>
+MessagePack-decode the bytes. If they do not decode to one array of exactly
+two elements, or if bytes are left over, raise an error.
+            </li>
+            <li>
+If the first element is not |expectedTag|, raise an error.
+            </li>
+            <li>
+Let |components| be the second element. If it does not have the members of
+[[[#proof-value-components]]] for |expectedTag|, with the right types, raise
+an error.
+            </li>
+            <li>Return |components|.</li>
           </ol>
         </section>
 
-        <section id="proof-value-tags">
-          <h4>Proof tags and payloads</h4>
+        <section id="proof-value-components">
+          <h4>Proof Value Components</h4>
           <p>
-            The <a>proof tag</a> determines which AnonCreds object is carried in
-            <code>payload</code>:
+The members of |components| for each tag are listed below. Names in
+`monospace` are the MessagePack map keys. "CL" members are defined in
+[[ANONCREDS-SPEC]].
           </p>
-          <table class="parameters">
-            <thead>
-              <tr><th>Tag</th><th>Name</th><th>Used on</th></tr>
-            </thead>
+          <table class="simple">
+            <thead><tr><th>Tag</th><th>Member</th><th>Presence</th><th>Content</th></tr></thead>
             <tbody>
-              <tr>
-                <td><code>1</code></td>
-                <td><dfn>Credential signature proof</dfn></td>
-                <td>Issued verifiable credential</td>
-              </tr>
-              <tr>
-                <td><code>2</code></td>
-                <td><dfn>Credential presentation proof</dfn></td>
-                <td>Each <code>verifiableCredential</code> in a presentation</td>
-              </tr>
-              <tr>
-                <td><code>3</code></td>
-                <td><dfn>Presentation proof</dfn></td>
-                <td>Top-level presentation <code>proof</code></td>
-              </tr>
+              <tr><td rowspan="7">`1` base proof</td><td>`schema_id`</td><td>required</td><td>string, the [=schema=] identifier</td></tr>
+              <tr><td>`cred_def_id`</td><td>required</td><td>string, the [=credential definition=] identifier</td></tr>
+              <tr><td>`rev_reg_id`</td><td>if revocable</td><td>string, the [=revocation registry definition=] identifier</td></tr>
+              <tr><td>`signature`</td><td>required</td><td>CL credential signature: `p_credential` {`m_2`, `a`, `e`, `v`} and `r_credential` (nil if not revocable)</td></tr>
+              <tr><td>`signature_correctness_proof`</td><td>required</td><td>CL signature correctness proof {`se`, `c`}</td></tr>
+              <tr><td>`rev_reg`</td><td>if revocable</td><td>CL revocation registry {`accum`} at issuance</td></tr>
+              <tr><td>`witness`</td><td>if revocable</td><td>CL witness {`omega`}</td></tr>
+              <tr><td rowspan="5">`2` derived credential proof</td><td>`schema_id`</td><td>required</td><td>as for tag `1`</td></tr>
+              <tr><td>`cred_def_id`</td><td>required</td><td>as for tag `1`</td></tr>
+              <tr><td>`rev_reg_id`</td><td>if revocable</td><td>as for tag `1`</td></tr>
+              <tr><td>`timestamp`</td><td>if non-revocation is proven</td><td>integer, the timestamp of the [=revocation status list=] used</td></tr>
+              <tr><td>`sub_proof`</td><td>required</td><td>CL sub-proof: `primary_proof` {`eq_proof`, `ge_proofs`} and `non_revoc_proof` (nil if absent). `eq_proof.revealed_attrs` maps attribute common names to [=encoded attribute values=].</td></tr>
+              <tr><td>`3` presentation proof</td><td>`aggregated`</td><td>required</td><td>CL aggregated proof {`c_hash`, `c_list`}</td></tr>
             </tbody>
           </table>
+          <p>
+See [[[#vector-base-proof]]] for each form, both as decoded MessagePack and as
+interpreted values.
+          </p>
+        </section>
 
-          <section id="credential-signature-payload">
-            <h5>Tag 1 — Credential signature payload</h5>
-            <p>
-              For tag <code>1</code>, <code>payload</code> <em class="rfc2119">MUST</em>
-              contain <code>schema_id</code>, <code>cred_def_id</code>,
-              <code>signature</code>, and <code>signature_correctness_proof</code>
-              as defined in [[ANONCREDS]], and <em class="rfc2119">MAY</em> contain
-              <code>rev_reg_id</code>, <code>rev_reg</code>, and <code>witness</code>
-              when the credential is revocable. The value of
-              <code>cred_def_id</code> <em class="rfc2119">MUST</em> match
-              <code>verificationMethod</code> on the proof.
-            </p>
-          </section>
-
-          <section id="credential-presentation-payload">
-            <h5>Tag 2 — Credential presentation payload</h5>
-            <p>
-              For tag <code>2</code>, <code>payload</code> <em class="rfc2119">MUST</em>
-              contain <code>schema_id</code>, <code>cred_def_id</code>, and
-              <code>sub_proof</code> as defined in [[ANONCREDS]], and
-              <em class="rfc2119">MAY</em> contain <code>rev_reg_id</code> and
-              <code>timestamp</code> when non-revocation proofs are included.
-            </p>
-          </section>
-
-          <section id="presentation-payload">
-            <h5>Tag 3 — Presentation payload</h5>
-            <p>
-              For tag <code>3</code>, <code>payload</code> <em class="rfc2119">MUST</em>
-              contain <code>aggregated</code> (with <code>c_hash</code> and
-              <code>c_list</code>) as defined in [[ANONCREDS]]. The enclosing proof
-              <em class="rfc2119">MUST</em> include <code>challenge</code> equal to
-              the presentation-request nonce, and <code>proofPurpose</code>
-              <em class="rfc2119">MUST</em> be <code>authentication</code>.
-            </p>
-          </section>
+        <section id="validate-document-shape">
+          <h4>validateCredentialShape</h4>
+          <p>
+This algorithm checks a credential against [[[#document-shape]]]. Its inputs
+are a credential [=map=] |credential| and a boolean |derived|. It raises an
+error or returns nothing.
+          </p>
+          <ol class="algorithm">
+            <li>If |credential| does not conform to [[VC-DATA-MODEL-2.0]], raise an error.</li>
+            <li>
+If |credential|.`credentialSubject` is not a non-empty map, raise an error. If a
+member value is not a string, an integer in range, or (when |derived| is
+`true`) the boolean `true`, raise an error.
+            </li>
+          </ol>
+          <p class="note" title="Behavior of anoncreds-rs">
+[[ANONCREDS-RS]] checks the `@context` of a presentation, but not the
+`@context` of each credential inside it. See vector
+`missingUndefinedTermsContext` in [[[#negative-vectors]]].
+          </p>
         </section>
       </section>
 
-      <section id="anoncreds-2023">
-        <h3>anoncreds-2023</h3>
-        <p>
-          The <a>anoncreds-2023 cryptosuite</a> produces proofs by running AnonCreds CL
-          operations defined in [[ANONCREDS]] and serializing the result with
-          <a href="#serialize-proof-value">serializeProofValue</a>. Unlike suites that
-          canonicalize the JSON-LD document (for example <code>bbs-2023</code>), this
-          suite signs encoded attribute material and CL proof objects; the verifiable
-          credential document fields are bound through the AnonCreds issuance and
-          presentation protocols, not through RDF Dataset Canonicalization.
-        </p>
+      <section id="base-proof">
+        <h3>anoncreds-2023 Base Proof</h3>
 
-        <section id="proof-configuration">
-          <h4>Proof Configuration (anoncreds-2023)</h4>
+        <section id="create-base-proof">
+          <h4>Create Base Proof (anoncreds-2023)</h4>
           <p>
-            The following algorithm validates proof options before proof generation.
-            Required inputs are <dfn>proof options</dfn> (<code>options</code>) and an
-            <dfn>operation</dfn> string. A <dfn>proof configuration</dfn> object is
-            produced as output.
-          </p>
-          <p>
-            The <code>operation</code> parameter <em class="rfc2119">MUST</em> be one of:
-            <code>issueCredential</code>, <code>processCredential</code>, or
-            <code>createPresentation</code>.
+The issuer runs this algorithm. Its inputs are an [=unsecured data document=]
+|unsecuredDocument| and an options [=map=] |options|. |options| holds the
+[=credential definition=] |credDef| and its [=credential definition private key=] |credDefPrivate|,
+the credential offer |offer| the issuer sent, and the credential request
+|request| the holder returned. If the credential is revocable, |options| also
+holds the [=revocation registry definition=] |revRegDef| and its private key,
+the current [=revocation status list=], and the credential's index in the
+registry. Its output is a [=data integrity proof=] |proof| or an error.
           </p>
           <ol class="algorithm">
-            <li>Let <code>proofConfig</code> be a shallow copy of <code>options</code>.</li>
-            <li>If <code>proofConfig.type</code> is not <code>DataIntegrityProof</code>
-              and/or <code>proofConfig.cryptosuite</code> is not
-              <code>anoncreds-2023</code>, an error <em class="rfc2119">MUST</em> be
-              raised.</li>
-            <li>If <code>operation</code> is <code>issueCredential</code> or
-              <code>processCredential</code>, set <code>proofConfig.proofPurpose</code>
-              to <code>assertionMethod</code>.</li>
-            <li>If <code>operation</code> is <code>createPresentation</code>, set
-              <code>proofConfig.proofPurpose</code> to
-              <code>authentication</code>.</li>
-            <li>Return <code>proofConfig</code>.</li>
-          </ol>
-        </section>
-
-        <section id="encode-credential-attributes">
-          <h4>Encode Credential Attributes (anoncreds-2023)</h4>
-          <p>
-            The following algorithm prepares <code>credentialSubject</code> claim values
-            for CL processing. Required input is a <code>credentialSubject</code> map.
-            An <dfn>encoded credential values</dfn> object is produced as output.
-          </p>
-          <ol class="algorithm">
-            <li>For each claim in <code>credentialSubject</code>, derive the encoded
-              integer representation using the attribute encoding rules in
-              [[ANONCREDS]].</li>
-            <li>Return the encoded credential values structure used by AnonCreds
-              issuance and presentation APIs.</li>
-          </ol>
-        </section>
-
-        <section id="create-proof-anoncreds-2023">
-          <h4>Create Proof (anoncreds-2023)</h4>
-          <p>
-            The following algorithm is the <code>createProof</code> entry point for this
-            cryptosuite. It dispatches by <code>options.operation</code>. Required
-            inputs are an <dfn>input document</dfn> (<code>inputDocument</code>) and
-            proof options (<code>options</code>). A <code>proof</code> map or an error
-            is produced as output.
-          </p>
-          <ol class="algorithm">
-            <li>If <code>options.operation</code> is <code>issueCredential</code>, return
-              the result of
-              <a href="#create-credential-issuance-proof">Create Credential Issuance Proof</a>
-              with <code>inputDocument</code> and <code>options</code>.</li>
-            <li>If <code>options.operation</code> is <code>processCredential</code>,
-              return the result of
-              <a href="#create-credential-processing-proof">Create Credential Processing Proof</a>
-              with <code>inputDocument</code> and <code>options</code>.</li>
-            <li>If <code>options.operation</code> is <code>createPresentation</code>,
-              return the result of
-              <a href="#create-presentation-proofs">Create Presentation Proofs</a>
-              with <code>inputDocument</code> and <code>options</code>.</li>
-            <li>Otherwise, an error <em class="rfc2119">MUST</em> be raised.</li>
-          </ol>
-        </section>
-
-        <section id="create-credential-issuance-proof">
-          <h4>Create Credential Issuance Proof (anoncreds-2023)</h4>
-          <p>
-            Called by an [[ANONCREDS]] issuer when creating a new verifiable credential.
-            Required inputs are an unsecured credential document
-            (<code>unsecuredDocument</code>) without a proof, proof options
-            (<code>options</code>), and AnonCreds issuance parameters:
-          </p>
-          <ul>
-            <li><code>credentialDefinition</code> and <code>credentialDefinitionPrivate</code></li>
-            <li><code>credentialOffer</code> and <code>credentialRequest</code></li>
-            <li><code>revocationConfig</code> (optional)</li>
-          </ul>
-          <p>
-            A <code>DataIntegrityProof</code> with <a>proof tag</a> <code>1</code> is
-            produced as output. This matches
-            <code>w3c::issuer::create_credential</code> in anoncreds-rs.
-          </p>
-          <ol class="algorithm">
-            <li>Let <code>proof</code> be the result of
-              <a href="#proof-configuration">Proof Configuration</a> with
-              <code>options</code> and <code>issueCredential</code>.</li>
-            <li>Let <code>encodedValues</code> be the result of
-              <a href="#encode-credential-attributes">Encode Credential Attributes</a>
-              with <code>unsecuredDocument.credentialSubject</code>.</li>
-            <li>Let <code>clProof</code> be the CL credential signature, signature
-              correctness proof, and optional revocation material produced by the
-              [[ANONCREDS]] credential issuance procedure using
-              <code>credentialOffer</code>, <code>credentialRequest</code>,
-              <code>encodedValues</code>, and <code>revocationConfig</code>.</li>
-            <li>Let <code>payload</code> be an object with:
-              <ul>
-                <li><code>schema_id</code> from <code>credentialOffer.schema_id</code></li>
-                <li><code>cred_def_id</code> from <code>credentialOffer.cred_def_id</code></li>
-                <li><code>signature</code> and <code>signature_correctness_proof</code> from <code>clProof</code></li>
-                <li>if revocable: <code>rev_reg_id</code>, <code>rev_reg</code>, and <code>witness</code> from <code>clProof</code></li>
-              </ul>
+            <li>
+Let |proof| be the result of [[[#base-proof-configuration]]] with |offer|.
             </li>
-            <li>Set <code>proof.verificationMethod</code> to
-              <code>payload.cred_def_id</code>.</li>
-            <li>Set <code>proof.proofValue</code> to the result of
-              <a href="#serialize-proof-value">serializeProofValue</a> with tag
-              <code>1</code> and <code>payload</code>.</li>
-            <li>Return <code>proof</code>.</li>
+            <li>
+Run [[[#validate-document-shape]]] with |unsecuredDocument| and `false`. If
+the [=issuer identifier=] of |unsecuredDocument| does not equal
+|credDef|.`issuerId`, raise an error.
+            </li>
+            <li>
+Let |encoded| be the result of [[[#transform-credential-subject]]] with
+|unsecuredDocument|.`credentialSubject`. If the set of keys of |encoded| is not
+exactly the set of attribute common names of the [=schema=] of |credDef|,
+raise an error.
+            </li>
+            <li>
+Let |components| be the result of [[[#base-proof-serialization]]] with
+|encoded| and |options|.
+            </li>
+            <li>
+Set |proof|.`proofValue` to the result of [[[#serialize-proof-value]]] with
+tag `1` and |components|.
+            </li>
+            <li>Return |proof|.</li>
+          </ol>
+          <p>
+The issuer then adds |proof| to the document and sends the credential to the
+holder. The holder MUST run [[[#process-base-proof]]] before it uses the
+credential.
+          </p>
+        </section>
+
+        <section id="base-proof-configuration">
+          <h4>Base Proof Configuration (anoncreds-2023)</h4>
+          <p>
+This algorithm creates the proof options. Its input is a credential offer
+|offer|. Its output is a [=map=] |proof|.
+          </p>
+          <ol class="algorithm">
+            <li>
+Let |proof| be a new map with `type` `DataIntegrityProof`, `cryptosuite`
+`anoncreds-2023`, `proofPurpose` `assertionMethod`, and `verificationMethod`
+|offer|.`cred_def_id`.
+            </li>
+            <li>Return |proof|.</li>
+          </ol>
+          <p class="note" title="Proof options are not signed">
+Other cryptosuites hash a canonical form of the proof options and sign it.
+This cryptosuite does not. The CL signature does not depend on |proof|. A
+verifier therefore checks every proof option against the proof value and the
+ledger objects, as [[[#verify-derived-proof]]] does.
+          </p>
+        </section>
+
+        <section id="base-proof-serialization">
+          <h4>Base Proof Serialization (anoncreds-2023)</h4>
+          <p>
+This algorithm creates the CL signature. Its inputs are the map |encoded| from
+[[[#transform-credential-subject]]] and the |options| of
+[[[#create-base-proof]]]. Its output is a [=map=] |components|.
+          </p>
+          <ol class="algorithm">
+            <li>
+Check that |request|.`cred_def_id` equals |offer|.`cred_def_id`, and verify the
+holder's proof of correctness of the blinded [=link secret=] in |request|
+against |offer|.`nonce` [[ANONCREDS-SPEC]]. If either check fails, raise an
+error.
+            </li>
+            <li>
+Create a CL credential signature with |credDefPrivate| over the encoded values
+of |encoded| and the blinded link secret of |request| [[ANONCREDS-SPEC]].
+Create a signature correctness proof bound to |request|.`nonce`. If the
+credential is revocable, also issue the credential into the accumulator at its
+index, and obtain the registry state and the witness.
+            </li>
+            <li>
+Return |components| with `schema_id` |offer|.`schema_id`, `cred_def_id`
+|offer|.`cred_def_id`, `signature`, `signature_correctness_proof`, and, if
+revocable, `rev_reg_id`, `rev_reg`, and `witness`.
+            </li>
           </ol>
         </section>
 
-        <section id="create-credential-processing-proof">
-          <h4>Create Credential Processing Proof (anoncreds-2023)</h4>
+        <section id="process-base-proof">
+          <h4>Process Base Proof (anoncreds-2023)</h4>
           <p>
-            Called by the [[ANONCREDS]] holder after receiving a credential from the
-            issuer. The holder unblinds the CL signature and replaces the existing tag
-            <code>1</code> proof. Required inputs are a secured credential document
-            (<code>securedDocument</code>) containing a tag <code>1</code> proof, proof
-            options (<code>options</code>), and:
-          </p>
-          <ul>
-            <li><code>credentialRequestMetadata</code></li>
-            <li><code>linkSecret</code></li>
-            <li><code>credentialDefinition</code></li>
-            <li><code>revocationRegistryDefinition</code> (optional)</li>
-          </ul>
-          <p>
-            An updated <code>DataIntegrityProof</code> with tag <code>1</code> is
-            produced as output. This matches
-            <code>w3c::prover::process_credential</code> in anoncreds-rs.
+The holder runs this algorithm when it receives a credential. It verifies the
+base proof and completes the signature. Only the holder can verify a base
+proof, because only the holder knows the blinding factor and the [=link
+secret=]. Its inputs are a credential |credential|, the credential request
+metadata |requestMetadata| saved when the request was made, the [=link
+secret=] |linkSecret|, the [=credential definition=] |credDef|, and, if
+revocable, the [=revocation registry definition=] |revRegDef|. It raises an
+error or returns the updated |credential|.
           </p>
           <ol class="algorithm">
-            <li>Let <code>proof</code> be a copy of <code>securedDocument.proof</code>
-              (the AnonCreds <code>DataIntegrityProof</code> entry).</li>
-            <li>Let <code>tag</code> and <code>payload</code> be the result of
-              <a href="#parse-proof-value">parseProofValue</a> with
-              <code>proof.proofValue</code>. If <code>tag</code> is not <code>1</code>,
-              an error <em class="rfc2119">MUST</em> be raised.</li>
-            <li>Let <code>encodedValues</code> be the result of
-              <a href="#encode-credential-attributes">Encode Credential Attributes</a>
-              with <code>securedDocument.credentialSubject</code>.</li>
-            <li>Update <code>payload.signature</code> and
-              <code>payload.signature_correctness_proof</code> by running the
-              [[ANONCREDS]] credential processing procedure with
-              <code>credentialRequestMetadata</code>, <code>linkSecret</code>,
-              <code>credentialDefinition</code>, <code>encodedValues</code>, and
-              optional revocation registry state from <code>payload</code>.</li>
-            <li>Let <code>proofConfig</code> be the result of
-              <a href="#proof-configuration">Proof Configuration</a> with
-              <code>options</code> and <code>processCredential</code>.</li>
-            <li>Set <code>proof.verificationMethod</code> to
-              <code>payload.cred_def_id</code>.</li>
-            <li>Set <code>proof.proofPurpose</code> to
-              <code>proofConfig.proofPurpose</code>.</li>
-            <li>Set <code>proof.proofValue</code> to the result of
-              <a href="#serialize-proof-value">serializeProofValue</a> with tag
-              <code>1</code> and the updated <code>payload</code>.</li>
-            <li>Return <code>proof</code>.</li>
+            <li>
+Let |proof| be the proof in |credential|.`proof` whose `cryptosuite` is
+`anoncreds-2023`. If there is none, raise an error. If |proof|.`proofPurpose`
+is not `assertionMethod`, raise an error.
+            </li>
+            <li>
+Let |components| be the result of [[[#parse-proof-value]]] with
+|proof|.`proofValue` and tag `1`.
+            </li>
+            <li>Run [[[#validate-document-shape]]] with |credential| and `false`.</li>
+            <li>
+Let |encoded| be the result of [[[#transform-credential-subject]]] with
+|credential|.`credentialSubject`.
+            </li>
+            <li>
+Verify |components|.`signature_correctness_proof` against
+|requestMetadata|.`nonce`. Then complete the signature by adding the blinding
+factor from |requestMetadata| to `p_credential.v` (and, if revocable, to
+`r_credential.vr_prime_prime`). Verify the completed signature over |encoded|
+and |linkSecret| with |credDef|. If revocable, verify `witness` against
+`rev_reg` with |revRegDef|. If any check fails, raise an error.
+            </li>
+            <li>
+Set |components|.`signature` to the completed signature. Set
+|proof|.`proofValue` to the result of [[[#serialize-proof-value]]] with tag
+`1` and |components|.
+            </li>
+            <li>Return |credential|.</li>
           </ol>
-        </section>
-
-        <section id="create-presentation-proofs">
-          <h4>Create Presentation Proofs (anoncreds-2023)</h4>
           <p>
-            Called by the [[ANONCREDS]] holder to build a verifiable presentation.
-            Required inputs are proof options (<code>options</code>) and presentation
-            parameters:
+The `proofValue` changes during processing. [[[#vector-base-proof]]] shows it
+both before and after.
+          </p>
+        </section>
+      </section>
+
+      <section id="derived-proof">
+        <h3>anoncreds-2023 Derived Proof</h3>
+
+        <section id="create-derived-proof">
+          <h4>Create Derived Proof (anoncreds-2023)</h4>
+          <p>
+The holder runs this algorithm to answer a [=presentation request=]. Its
+inputs are:
           </p>
           <ul>
-            <li><code>presentationRequest</code></li>
-            <li><code>sourceCredentials</code> — secured credentials each carrying a
-              processed tag <code>1</code> proof</li>
-            <li><code>credentialsProve</code> — attributes and predicates to prove per
-              credential</li>
-            <li><code>linkSecret</code></li>
-            <li><code>schemas</code> and <code>credentialDefinitions</code> maps</li>
+            <li>the [=presentation request=] |request|;</li>
+            <li>
+a non-empty list |selections|. Each selection holds a processed credential
+|credential|, a set of revealed [=referents=], a set of unrevealed referents,
+a set of predicate referents, and, for a revocable credential, a timestamp and
+a revocation state (a witness valid at that timestamp);
+            </li>
+            <li>the [=link secret=] |linkSecret|;</li>
+            <li>the [=schemas=] and [=credential definitions=] of every selected credential.</li>
           </ul>
           <p>
-            A verifiable presentation structure (embedded credentials with tag
-            <code>2</code> proofs plus a top-level tag <code>3</code> proof) is
-            produced as output. This matches
-            <code>w3c::prover::create_presentation</code> in anoncreds-rs.
+Its output is a [=verifiable presentation=] |presentation| or an error.
           </p>
           <ol class="algorithm">
-            <li>Initialize a CL presentation builder from
-              <code>presentationRequest</code>, <code>schemas</code>, and
-              <code>credentialDefinitions</code> per [[ANONCREDS]].</li>
-            <li>For each entry in <code>sourceCredentials</code> paired with
-              <code>credentialsProve</code>:
-              <ol>
-                <li>Parse the source credential's <code>proofValue</code> and obtain tag
-                  <code>1</code> <code>payload</code>.</li>
-                <li>Let <code>encodedValues</code> be the result of
-                  <a href="#encode-credential-attributes">Encode Credential Attributes</a>
-                  on the source <code>credentialSubject</code>.</li>
-                <li>Add a CL sub-proof to the builder using <code>payload.signature</code>,
-                  <code>linkSecret</code> (or a per-credential override),
-                  <code>credentialsProve</code>, <code>payload.schema_id</code>,
-                  <code>payload.cred_def_id</code>, and optional
-                  <code>payload.rev_reg_id</code>.</li>
+            <li>
+If a referent appears in more than one selection, or is not in |request|,
+raise an error.
+            </li>
+            <li>
+For each selection, parse its credential's base proof with
+[[[#parse-proof-value]]] and tag `1`. Let |encoded| be the result of
+[[[#transform-credential-subject]]] on its `credentialSubject`.
+            </li>
+            <li>
+Build one CL sub-proof request per selection [[ANONCREDS-SPEC]]. For each
+revealed referent, add as revealed the common name of its `name`. For each
+referent that has `names`, add every name in `names` as revealed. For each
+predicate referent, add its predicate (`name`, `p_type`, `p_value`). If the
+selection has a timestamp and a revocation state, add a non-revocation proof.
+            </li>
+            <li>
+Create the CL proof over all selections with |linkSecret| and
+|request|.`nonce` [[ANONCREDS-SPEC]]. The result is one sub-proof per
+selection, in order, and one aggregated proof.
+            </li>
+            <li>Let |derivedCredentials| be an empty list. For each selection, at position |i|:
+              <ol class="algorithm">
+                <li>
+Let |subject| be the result of [[[#create-derived-subject]]] with |request|
+and the selection.
+                </li>
+                <li>
+Let |components| be a map with `schema_id`, `cred_def_id`, and, if present,
+`rev_reg_id` of the base proof. Add the selection's timestamp, if any, as
+`timestamp`, and the |i|th sub-proof as `sub_proof`.
+                </li>
+                <li>
+Let |derivedProof| be a map with `type` `DataIntegrityProof`, `cryptosuite`
+`anoncreds-2023`, `proofPurpose` `assertionMethod`, `verificationMethod`
+`cred_def_id`, and `proofValue` the result of [[[#serialize-proof-value]]]
+with tag `2` and |components|.
+                </li>
+                <li>
+Append to |derivedCredentials| a map with the `@context`, `type`, `issuer`,
+and, if present, `id` and `validFrom` of the credential, plus
+`credentialSubject` |subject| and `proof` |derivedProof|.
+                </li>
               </ol>
             </li>
-            <li>Let <code>clPresentation</code> be the result of finalizing the builder
-              (sub-proofs and aggregated proof) per [[ANONCREDS]].</li>
-            <li>For each source credential, construct a derived credential document:
-              <ol>
-                <li>Let <code>credentialSubject</code> contain revealed attributes and
-                  predicate markers required by <code>presentationRequest</code>.</li>
-                <li>Let <code>subPayload</code> contain <code>schema_id</code>,
-                  <code>cred_def_id</code>, optional <code>rev_reg_id</code> and
-                  <code>timestamp</code>, and <code>sub_proof</code> from
-                  <code>clPresentation</code>.</li>
-                <li>Attach a <code>DataIntegrityProof</code> with
-                  <code>proofPurpose</code> <code>assertionMethod</code>,
-                  <code>verificationMethod</code> set to
-                  <code>subPayload.cred_def_id</code>, and <code>proofValue</code>
-                  from <a href="#serialize-proof-value">serializeProofValue</a> with
-                  tag <code>2</code> and <code>subPayload</code>.</li>
-              </ol>
+            <li>
+Let |presentationProof| be a map with `type` `DataIntegrityProof`,
+`cryptosuite` `anoncreds-2023`, `proofPurpose` `authentication`,
+`verificationMethod` the `cred_def_id` of the last selection (see the issue in
+[[[#verification-methods]]]), `challenge` the decimal string of
+|request|.`nonce`, and `proofValue` the result of
+[[[#serialize-proof-value]]] with tag `3` and a map whose only member is
+`aggregated`, the aggregated proof.
             </li>
-            <li>Let <code>aggregatedPayload</code> be
-              <code>{ aggregated: clPresentation.aggregated_proof }</code>.</li>
-            <li>Let <code>presentationProof</code> be a <code>DataIntegrityProof</code> with:
-              <ul>
-                <li><code>proofPurpose</code> <code>authentication</code></li>
-                <li><code>challenge</code> set to <code>presentationRequest.nonce</code></li>
-                <li><code>verificationMethod</code> set to the
-                  <code>cred_def_id</code> of the last processed source credential</li>
-                <li><code>proofValue</code> from
-                  <a href="#serialize-proof-value">serializeProofValue</a> with tag
-                  <code>3</code> and <code>aggregatedPayload</code></li>
-              </ul>
+            <li>
+Return a map with the `@context` of [[[#document-shape]]], `type`
+`["VerifiablePresentation"]`, `verifiableCredential` |derivedCredentials|, and
+`proof` |presentationProof|.
             </li>
-            <li>Return the presentation object containing
-              <code>verifiableCredential</code> and <code>proof:
-              presentationProof</code>.</li>
           </ol>
-          <p class="note">
-            When multiple source credentials are used, anoncreds-rs currently sets the
-            top-level <code>verificationMethod</code> to the
-            <code>cred_def_id</code> of the last credential in the iteration order.
-            Verifiers resolve CL keys from the credential definitions referenced inside
-            each sub-proof payload.
+        </section>
+
+        <section id="create-derived-subject">
+          <h4>createDerivedSubject</h4>
+          <p>
+This algorithm builds the `credentialSubject` of a derived credential. Its
+inputs are the [=presentation request=] |request| and a selection. Its output
+is a [=map=] |subject|.
+          </p>
+          <ol class="algorithm">
+            <li>Initialize |subject| to an empty map.</li>
+            <li>
+For each revealed referent, find the attribute in the credential's
+`credentialSubject` whose common name matches that of the referent's `name`.
+Set |subject|[attribute name] to its original value.
+            </li>
+            <li>
+For each referent with `names`, do the same for every name in `names`,
+whether or not the referent was listed as revealed.
+            </li>
+            <li>
+For each predicate referent, let |name| be the matching attribute name. If
+|subject|[|name|] is a string or an integer, raise an error. Otherwise set
+|subject|[|name|] to `true`.
+            </li>
+            <li>Return |subject|.</li>
+          </ol>
+          <p>
+Unrevealed attributes do not appear in |subject|.
           </p>
         </section>
 
-        <section id="verify-proof-anoncreds-2023">
-          <h4>Verify Proof (anoncreds-2023)</h4>
+        <section id="verify-derived-proof">
+          <h4>Verify Derived Proof (anoncreds-2023)</h4>
           <p>
-            <em>To be defined.</em> Will parse <code>proofValue</code>, dispatch on proof
-            tag, and delegate to [[ANONCREDS]] presentation verification (matching
-            <code>w3c::verifier::verify_presentation</code> in anoncreds-rs).
+The verifier runs this algorithm. Its inputs are a [=secured data document=]
+|presentation| and an options [=map=] |options|. |options| holds the
+[=presentation request=] |request| the verifier sent; the [=schemas=] and
+[=credential definitions=] named in the presentation; and, if any credential
+is revocable, the [=revocation registry definitions=] and the [=revocation
+status lists=] for the timestamps in the presentation. Its output is a
+<a data-cite="VC-DATA-INTEGRITY#dfn-cryptosuite-verification-result">cryptosuite verification result</a>
+or an error.
+          </p>
+          <ol class="algorithm">
+            <li>
+If |presentation| does not conform to [[VC-DATA-MODEL-2.0]], raise an
+error.
+            </li>
+            <li>
+Let |proof| be |presentation|.`proof`. If its `type` is not
+`DataIntegrityProof`, its `cryptosuite` is not `anoncreds-2023`, or its
+`proofPurpose` is not `authentication`, raise an error.
+            </li>
+            <li id="verify-challenge">
+If |proof|.`challenge` is not the decimal string of |request|.`nonce`, raise an
+error.
+              <p class="note" title="Behavior of anoncreds-rs">
+[[ANONCREDS-RS]] does not compare `challenge` with the nonce. The CL proof
+still fails when it is checked against a different nonce. See vectors
+`alteredChallengeProperty` and `wrongNonce`.
+              </p>
+            </li>
+            <li>
+Let |aggregated| be the result of [[[#parse-proof-value]]] with
+|proof|.`proofValue` and tag `3`.
+            </li>
+            <li>Let |subProofs| be an empty list. For each |vc| in |presentation|.`verifiableCredential`:
+              <ol class="algorithm">
+                <li>Run [[[#validate-document-shape]]] with |vc| and `true`.</li>
+                <li>
+Let |vcProof| be |vc|.`proof`. If its `type` is not `DataIntegrityProof`, its
+`cryptosuite` is not `anoncreds-2023`, or its `proofPurpose` is not
+`assertionMethod`, raise an error.
+                  <p class="note" title="Behavior of anoncreds-rs">
+[[ANONCREDS-RS]] does not check the value of `cryptosuite`. See vector
+`unknownCryptosuite`.
+                  </p>
+                </li>
+                <li>
+Let |components| be the result of [[[#parse-proof-value]]] with
+|vcProof|.`proofValue` and tag `2`. Append it to |subProofs|.
+                </li>
+                <li>
+Let |credDef| be the [=credential definition=] for
+|components|.`cred_def_id`. If there is none, raise an error. If
+the [=issuer identifier=] of |vc| is not |credDef|.`issuerId`, or |vcProof|.`verificationMethod` is
+not |components|.`cred_def_id`, raise an error.
+                </li>
+              </ol>
+            </li>
+            <li id="verify-revealed">
+For each requested attribute of |request|, and for each attribute name |name|
+in its `name` or `names`:
+              <ol class="algorithm">
+                <li>
+If a |vc| at position |i| has an attribute in `credentialSubject` whose common
+name matches |name|, and whose value is not `true`:
+                  <ol class="algorithm">
+                    <li>
+If the [=encoded attribute value=] of that value is not equal to
+|subProofs|[|i|].`sub_proof.primary_proof.eq_proof.revealed_attrs`[common
+name], raise an error.
+                    </li>
+                    <li>
+If |vc| does not meet the request's restrictions and non-revocation interval
+([[[#verify-conditions]]]), raise an error.
+                    </li>
+                  </ol>
+                </li>
+                <li>
+Otherwise, the attribute is unrevealed. If no |vc| has a [=schema=] that
+contains |name| and meets [[[#verify-conditions]]], raise an error.
+                </li>
+              </ol>
+              <p class="note" title="Behavior of anoncreds-rs">
+When the revealed value in `credentialSubject` differs from the value in the
+sub-proof, [[ANONCREDS-RS]] treats the attribute as unrevealed and continues.
+The presentation then verifies, but the application reads a value the issuer
+never signed. See vector `tamperedRevealedValue`. A conforming verifier
+raises an error at this step.
+              </p>
+            </li>
+            <li>
+For each requested predicate of |request|: a |vc| at position |i| MUST have
+`credentialSubject`[|name|] equal to `true`, and
+|subProofs|[|i|].`sub_proof.primary_proof.ge_proofs` MUST contain a predicate
+with the same attribute common name, type, and value. That |vc| MUST also meet
+[[[#verify-conditions]]]. Otherwise, raise an error. The request's `p_type`
+values `&gt;=`, `&gt;`, `&lt;=`, and `&lt;` correspond to the proof's `GE`,
+`GT`, `LE`, and `LT`.
+            </li>
+            <li>
+Verify the CL proof made of |subProofs| and |aggregated| against
+|request|.`nonce`, the [=credential definitions=], and, for each sub-proof
+with a `rev_reg_id`, the [=revocation status list=] of that registry whose
+timestamp equals the sub-proof's `timestamp` [[ANONCREDS-SPEC]]. If no such
+status list is available, raise an error.
+            </li>
+            <li>
+If the CL proof does not verify, return a result with `verified` `false` and
+`verifiedDocument` null. Otherwise, return a result with `verified` `true` and
+`verifiedDocument` |presentation| with its `proof` members removed.
+            </li>
+          </ol>
+        </section>
+
+        <section id="verify-conditions">
+          <h4>Restrictions and Non-Revocation Intervals</h4>
+          <p>
+A derived credential |vc| meets the conditions of a requested attribute or
+predicate when both of the following hold:
+          </p>
+          <ol>
+            <li>
+The `restrictions` query of the request item, if any, matches the
+identifiers in |vc|'s proof value (`schema_id`, `cred_def_id`, `rev_reg_id`),
+the values derived from them (schema name and version, issuer identifiers),
+and |vc|'s revealed attribute values, as specified in [[ANONCREDS-SPEC]].
+            </li>
+            <li>
+If the proof value has a `rev_reg_id`, let |interval| be the item's
+`non_revoked`, or else the request's `non_revoked`. If there is an
+|interval|, the proof value MUST have a `timestamp`, and |interval|.`from` ≤
+`timestamp` ≤ |interval|.`to` MUST hold. A missing `from` counts as 0, and a
+missing `to` counts as unbounded.
+            </li>
+          </ol>
+          <p class="issue" title="names groups across credentials">
+Each name in a `names` group is checked separately, so the names in one group
+can be satisfied by different credentials. AnonCreds intends a `names` group
+to come from one credential. A later version could require that.
           </p>
         </section>
       </section>
     </section>
 
-    <section id="security" class="informative">
+    <!-- ============================================================ -->
+    <section id="security-considerations">
       <h2>Security Considerations</h2>
-      <p><em>To be defined.</em> Will cover CL assumptions, proof/tag confusion, and dual-proof verifier behavior.</p>
+
+      <section id="uncovered-properties">
+        <h3>Properties Not Covered by the Proof</h3>
+        <p>
+The CL signature covers the encoded values of `credentialSubject`, the [=link
+secret=], and, for a revocable credential, its revocation index. Nothing else
+is signed: not `@context`, `type`, `issuer`, `id`, `validFrom`, nor any proof
+option. This cryptosuite protects some of those properties in other ways:
+        </p>
+        <ul>
+          <li>The [=issuer identifier=] and `verificationMethod` are checked against the [=credential definition=] named inside the proof value.</li>
+          <li>`challenge` is checked against the nonce, which the CL proof binds.</li>
+          <li>The cryptosuite does not allow other proof options.</li>
+        </ul>
+        <p>
+The others are not protected at all, and a verifier treats them as follows:
+        </p>
+        <ul>
+          <li>
+`@context`: whoever presents a credential can replace a context with one that
+gives the same `credentialSubject` names a different meaning. A verifier MUST
+accept only contexts it recognizes. It SHOULD interpret attributes by the
+[=schema=] that the proof value's `schema_id` names, not by an expanded IRI
+alone.
+          </li>
+          <li>
+`type`: whoever presents a credential can add or remove values other than
+`VerifiableCredential`. A verifier MUST NOT rely on a `type` value to decide
+what kind of credential it holds. It SHOULD decide from the `schema_id` and
+`cred_def_id` of the proof value. See vector `alteredTypeProperty`.
+          </li>
+          <li>
+Members of an `issuer` map other than `id`, such as `name`: a verifier MUST
+NOT rely on them. Only the [=issuer identifier=] is checked.
+          </li>
+        </ul>
+        <p>
+An `id` or `validFrom` in a credential is chosen by whoever presents it. A
+verifier MUST NOT rely on either one. Applications that need a validity period
+SHOULD put it in a signed attribute and request it, or prove a predicate over
+it.
+        </p>
+      </section>
+
+      <section id="revealed-value-check">
+        <h3>Revealed Values</h3>
+        <p>
+Applications read revealed values from `credentialSubject`, but the proof
+holds only their encoded values. A verifier MUST compare the two, as
+[[[#verify-derived-proof]]] step <a href="#verify-revealed">"For each
+requested attribute"</a> does, and MUST raise an error when they differ. If a
+verifier treats a mismatch as an unrevealed attribute, a holder can present
+any value for that attribute.
+        </p>
+      </section>
+
+      <section id="encoding-collisions">
+        <h3>Encoding Collisions</h3>
+        <p>
+[[[#encode-attribute-value]]] maps different JSON values to the same integer:
+        </p>
+        <ul>
+          <li>the number `28` and the strings `"28"`, `"0028"`, and `"+28"`;</li>
+          <li>any string whose SHA-256 digest, read as an integer, equals a 32-bit integer value (computationally infeasible to find).</li>
+        </ul>
+        <p>
+So the type of a revealed integer is not protected: a holder can present
+`2020` as `"2020"`, and the proof still verifies (vector
+`retypedRevealedInteger`). Verifiers SHOULD interpret revealed values by the
+attribute's meaning, not by its JSON type. Issuers SHOULD NOT use strings
+that look like integers but must keep their exact form, such as postal codes
+with leading zeros. Predicates work only on attributes that encode as
+integers. A predicate over a hashed string proves a fact about its digest,
+not about the string.
+        </p>
+      </section>
+
+      <section id="nonce-and-replay">
+        <h3>Nonce and Replay</h3>
+        <p>
+A presentation is bound to the `nonce` of the [=presentation request=]. In
+[[ANONCREDS-RS]], `generate_nonce` returns an 80-bit random number
+(anoncreds-clsignatures 0.3.2, `LARGE_NONCE`). Verifiers MUST use a new
+nonce for each request and MUST accept each nonce only once. This
+cryptosuite has no `domain` binding. A presentation meant for one verifier
+can be replayed to another only if that verifier sent the same nonce.
+        </p>
+      </section>
+
+      <section id="key-correctness">
+        <h3>Key Correctness and Holder Checks</h3>
+        <p>
+A holder MUST verify the key correctness proof in the credential offer before
+it sends a credential request. It MUST also verify the signature correctness
+proof ([[[#process-base-proof]]]) before it stores a credential. These checks
+stop an issuer from using a malformed key to tag a holder.
+        </p>
+      </section>
+
+      <section id="resource-starvation">
+        <h3>Resource Starvation</h3>
+        <p>
+Several inputs to these algorithms have sizes chosen by another party.
+Implementations MUST enforce limits on each of the following, and MUST raise
+an error before doing expensive work when a limit is exceeded:
+        </p>
+        <ul>
+          <li>
+The length of each `proofValue` string. The longest one in these vectors is
+17,611 characters. A limit of 64 KiB is RECOMMENDED.
+          </li>
+          <li>
+The MessagePack nesting depth, and the length of each array, map, and big
+number. Big numbers in these proofs are at most a few thousand bits.
+          </li>
+          <li>The number of credentials in a presentation, and the number of predicates per credential. Each predicate adds a range proof with several modular exponentiations.</li>
+          <li>
+The `max_cred_num` of a [=revocation registry definition=] and the size of its
+[=tails file=], which the holder downloads.
+          </li>
+          <li>The number of [=revocation status lists=] a verifier fetches for one presentation.</li>
+        </ul>
+        <p>
+A test for each limit gives the implementation an input just over the limit
+and checks that it raises an error without doing the expensive work.
+        </p>
+      </section>
     </section>
 
-    <section id="privacy" class="informative">
+    <!-- ============================================================ -->
+    <section id="privacy-considerations">
       <h2>Privacy Considerations</h2>
-      <p><em>To be defined.</em> Will cover unlinkability, selective disclosure, and correlation via timestamps.</p>
+
+      <section id="unlinkability">
+        <h3>Unlinkability</h3>
+        <p>
+Each derived proof is newly randomized, so two presentations of one credential
+share no signature values. A presentation still discloses some values that
+correlate:
+        </p>
+        <ul>
+          <li>
+The `schema_id`, `cred_def_id`, and `rev_reg_id` in each proof value, the
+`verificationMethod`, and the `issuer`. Together they disclose the issuer and
+the type of credential. The anonymity set is the set of holders with
+credentials from that credential definition.
+          </li>
+          <li>
+Revealed attribute values, and the facts proven by predicates.
+          </li>
+          <li>
+The `timestamp` of a non-revocation proof, which reveals when the holder last
+updated their witness.
+          </li>
+        </ul>
+      </section>
+
+      <section id="revocation-privacy">
+        <h3>Revocation</h3>
+        <p>
+The anonymity set of a revocable credential cannot exceed the `max_cred_num`
+of its registry. Small registries reduce privacy. The holder fetches the
+[=tails file=] from a location that the issuer chooses. Holders SHOULD fetch
+tails files through a cache or a mirror, so that the issuer cannot see when a
+holder prepares a presentation.
+        </p>
+      </section>
+
+      <section id="link-secret-privacy">
+        <h3>Link Secret</h3>
+        <p>
+Issuers sign the [=link secret=] blindly and never learn it. A holder who uses
+one link secret for many credentials can prove that those credentials belong
+together in one presentation, as [[[#vector-multi]]] shows. The link secret
+appears in a sub-proof only as a hidden attribute, `master_secret`. A holder
+MUST keep the link secret private. Anyone who knows it can present the
+holder's credentials.
+        </p>
+      </section>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="test-vectors" class="appendix">
+      <h2>Test Vectors</h2>
+      <p>
+All vectors in this appendix were produced by [[ANONCREDS-RS]] at commit
+`af3ff59`, through its W3C API (`w3c::issuer::create_credential`,
+`w3c::prover::process_credential`, `w3c::prover::create_presentation`, and
+`w3c::verifier::verify_presentation`). The generator is in `vectors-gen/`,
+next to this document. Its command `verify TestVectors` checks the committed
+vectors again: each presentation gives its recorded result, each proof value
+decodes to its recorded structure, and each attribute encodes as recorded.
+      </p>
+      <p class="note" title="Context rewriting">
+The generator replaces the inline `@vocab` object that anoncreds-rs writes
+with the undefined-terms context URL ([[[#document-shape]]]). Before it passes
+a presentation to anoncreds-rs for verification, it puts the object back.
+`@context` is not covered by any proof, so the proof values are exactly the
+ones anoncreds-rs produced.
+      </p>
+      <p class="note" title="Randomized output">
+CL signatures and proofs use fresh randomness. Running `generate` again gives
+new bytes and new keys, which are self-consistent. To test an implementation,
+use the committed files.
+      </p>
+      <p>
+For each proof value, two files are given:
+      </p>
+      <ul>
+        <li>
+<em>Wire</em>: the MessagePack structure, decoded generically. Arrays of eight
+or more integers from 0 to 255 (CL big numbers and byte strings) are shown as
+hexadecimal strings that start with `0x`.
+        </li>
+        <li>
+<em>Decoded</em>: the same value as [[ANONCREDS-RS]] interprets it, with big
+numbers as decimal strings.
+        </li>
+      </ul>
+
+      <section id="vector-keys">
+        <h3>Key Material</h3>
+        <p>
+These keys are for testing only. Three credential definitions are used: a
+university degree (`degree`), a revocable degree (`degreeRevocable`), and an
+employee badge (`badge`). Each has the files
+`keys/&lt;name&gt;Schema.json`, `keys/&lt;name&gt;CredDef.json`,
+`keys/&lt;name&gt;CredDefPrivate.json`, and
+`keys/&lt;name&gt;KeyCorrectnessProof.json`. The revocation registry is in
+`keys/degreeRevRegDef.json` and `keys/degreeRevRegDefPrivate.json`, and its
+tails file is in `keys/tails/`.
+        </p>
+        <pre class="example nohighlight vector" title="Holder link secret"
+          data-include="TestVectors/keys/holderLinkSecret.json"
+          data-include-format="text"></pre>
+        <pre class="example nohighlight vector" title="Degree schema"
+          data-include="TestVectors/keys/degreeSchema.json"
+          data-include-format="text"></pre>
+        <pre class="example nohighlight vector" title="Degree credential definition (public)"
+          data-include="TestVectors/keys/degreeCredDef.json"
+          data-include-format="text"></pre>
+        <pre class="example nohighlight vector" title="Degree credential definition private key"
+          data-include="TestVectors/keys/degreeCredDefPrivate.json"
+          data-include-format="text"></pre>
+        <pre class="example nohighlight vector" title="Degree key correctness proof"
+          data-include="TestVectors/keys/degreeKeyCorrectnessProof.json"
+          data-include-format="text"></pre>
+      </section>
+
+      <section id="vector-attribute-encoding">
+        <h3>Attribute Encoding</h3>
+        <p>
+Results of [[[#encode-attribute-value]]] for edge-case inputs.
+        </p>
+        <pre class="example nohighlight vector" title="encodeAttributeValue"
+          data-include="TestVectors/attributeEncoding.json"
+          data-include-format="text"></pre>
+      </section>
+
+      <section id="vector-base-proof">
+        <h3>Base Proof</h3>
+        <p>
+The university issues a degree credential to the holder. First, the issuer
+sends a credential offer.
+        </p>
+        <pre class="example nohighlight vector" title="Credential offer"
+          data-include="TestVectors/base/credentialOffer.json"
+          data-include-format="text"></pre>
+        <p>
+The holder answers with a credential request that holds its blinded [=link
+secret=]. It keeps the metadata, which holds the blinding factor.
+        </p>
+        <pre class="example nohighlight vector" title="Credential request"
+          data-include="TestVectors/base/credentialRequest.json"
+          data-include-format="text"></pre>
+        <pre class="example nohighlight vector" title="Credential request metadata (holder only)"
+          data-include="TestVectors/base/credentialRequestMetadata.json"
+          data-include-format="text"></pre>
+        <p>
+The issuer's `credentialSubject`, and its result from
+[[[#transform-credential-subject]]]:
+        </p>
+        <pre class="example nohighlight vector" title="credentialSubject input"
+          data-include="TestVectors/base/credentialSubjectInput.json"
+          data-include-format="text"></pre>
+        <pre class="example nohighlight vector" title="Encoded attributes"
+          data-include="TestVectors/base/encodedAttributes.json"
+          data-include-format="text"></pre>
+        <p>
+The proof options from [[[#base-proof-configuration]]]:
+        </p>
+        <pre class="example nohighlight vector" title="Base proof options"
+          data-include="TestVectors/base/issuedProofOptions.json"
+          data-include-format="text"></pre>
+        <p>
+The credential as the issuer sends it, and its proof value (tag `1`):
+        </p>
+        <pre class="example nohighlight vector" title="Issued credential"
+          data-include="TestVectors/base/issuedCredential.json"
+          data-include-format="text"></pre>
+        <pre class="example nohighlight vector" title="Issued proof value, wire"
+          data-include="TestVectors/base/issuedProofValueWire.json"
+          data-include-format="text"></pre>
+        <pre class="example nohighlight vector" title="Issued proof value, decoded"
+          data-include="TestVectors/base/issuedProofValueDecoded.json"
+          data-include-format="text"></pre>
+        <p>
+After [[[#process-base-proof]]], the `v` value of the signature has changed:
+        </p>
+        <pre class="example nohighlight vector" title="Processed credential"
+          data-include="TestVectors/base/processedCredential.json"
+          data-include-format="text"></pre>
+        <pre class="example nohighlight vector" title="Processed proof value, decoded"
+          data-include="TestVectors/base/processedProofValueDecoded.json"
+          data-include-format="text"></pre>
+      </section>
+
+      <section id="vector-derived-reveal">
+        <h3>Derived Proof: Revealed and Unrevealed Attributes</h3>
+        <p>
+The verifier requests `name` and `degree`, both restricted to the degree
+credential definition, and `major`. The holder reveals `name` and `degree`
+and proves `major` without revealing it.
+        </p>
+        <pre class="example nohighlight vector" title="Presentation request"
+          data-include="TestVectors/derivedReveal/presentationRequest.json"
+          data-include-format="text"></pre>
+        <pre class="example nohighlight vector" title="Holder selection"
+          data-include="TestVectors/derivedReveal/holderSelection.json"
+          data-include-format="text"></pre>
+        <pre class="example nohighlight vector" title="Presentation"
+          data-include="TestVectors/derivedReveal/presentation.json"
+          data-include-format="text"></pre>
+        <pre class="example nohighlight vector" title="Derived credential proof value (tag 2), decoded"
+          data-include="TestVectors/derivedReveal/credential0ProofValueDecoded.json"
+          data-include-format="text"></pre>
+        <pre class="example nohighlight vector" title="Derived credential proof value (tag 2), wire"
+          data-include="TestVectors/derivedReveal/credential0ProofValueWire.json"
+          data-include-format="text"></pre>
+        <pre class="example nohighlight vector" title="Presentation proof value (tag 3), decoded"
+          data-include="TestVectors/derivedReveal/presentationProofValueDecoded.json"
+          data-include-format="text"></pre>
+        <pre class="example nohighlight vector" title="Presentation proof value (tag 3), wire"
+          data-include="TestVectors/derivedReveal/presentationProofValueWire.json"
+          data-include-format="text"></pre>
+        <pre class="example nohighlight vector" title="Verification result"
+          data-include="TestVectors/derivedReveal/verifyResult.json"
+          data-include-format="text"></pre>
+      </section>
+
+      <section id="vector-derived-predicate">
+        <h3>Derived Proof: Predicates</h3>
+        <p>
+The verifier requests `degree` and two predicates: `age &gt;= 18` and
+`year &lt; 2025`. The derived `credentialSubject` holds `true` for each proven
+predicate. The sub-proof holds one `ge_proofs` entry for each.
+        </p>
+        <pre class="example nohighlight vector" title="Presentation request"
+          data-include="TestVectors/derivedPredicate/presentationRequest.json"
+          data-include-format="text"></pre>
+        <pre class="example nohighlight vector" title="Presentation"
+          data-include="TestVectors/derivedPredicate/presentation.json"
+          data-include-format="text"></pre>
+        <pre class="example nohighlight vector" title="Derived credential proof value (tag 2), decoded"
+          data-include="TestVectors/derivedPredicate/credential0ProofValueDecoded.json"
+          data-include-format="text"></pre>
+        <pre class="example nohighlight vector" title="Presentation proof value (tag 3), decoded"
+          data-include="TestVectors/derivedPredicate/presentationProofValueDecoded.json"
+          data-include-format="text"></pre>
+        <pre class="example nohighlight vector" title="Verification result"
+          data-include="TestVectors/derivedPredicate/verifyResult.json"
+          data-include-format="text"></pre>
+      </section>
+
+      <section id="vector-revocation">
+        <h3>Derived Proof: Revocation</h3>
+        <p>
+The revocable degree credential is issued at index 3 of a registry with
+`max_cred_num` 8. The status list is created at 1767225600
+(2026-01-01T00:00:00Z) and updated at 1767225660. The request asks for
+non-revocation in the interval from 1767225600 to 1767229260.
+        </p>
+        <pre class="example nohighlight vector" title="Revocation registry definition"
+          data-include="TestVectors/keys/degreeRevRegDef.json"
+          data-include-format="text"></pre>
+        <pre class="example nohighlight vector" title="Issued proof value (tag 1, with rev_reg and witness), decoded"
+          data-include="TestVectors/revocation/issuedProofValueDecoded.json"
+          data-include-format="text"></pre>
+        <pre class="example nohighlight vector" title="Status list at issuance"
+          data-include="TestVectors/revocation/statusListIssued.json"
+          data-include-format="text"></pre>
+        <pre class="example nohighlight vector" title="Holder revocation state"
+          data-include="TestVectors/revocation/revocationState.json"
+          data-include-format="text"></pre>
+        <pre class="example nohighlight vector" title="Presentation request"
+          data-include="TestVectors/revocation/presentationRequest.json"
+          data-include-format="text"></pre>
+        <pre class="example nohighlight vector" title="Presentation"
+          data-include="TestVectors/revocation/presentation.json"
+          data-include-format="text"></pre>
+        <pre class="example nohighlight vector" title="Derived credential proof value (tag 2, with timestamp and non_revoc_proof), decoded"
+          data-include="TestVectors/revocation/credential0ProofValueDecoded.json"
+          data-include-format="text"></pre>
+        <pre class="example nohighlight vector" title="Verification result"
+          data-include="TestVectors/revocation/verifyResult.json"
+          data-include-format="text"></pre>
+        <p>
+The issuer then revokes index 3 at 1767229200. The holder updates its witness
+and presents again with that timestamp. Verification returns `false`.
+        </p>
+        <pre class="example nohighlight vector" title="Status list after revocation"
+          data-include="TestVectors/revocationRevoked/statusListRevoked.json"
+          data-include-format="text"></pre>
+        <pre class="example nohighlight vector" title="Presentation of the revoked credential"
+          data-include="TestVectors/revocationRevoked/presentation.json"
+          data-include-format="text"></pre>
+        <pre class="example nohighlight vector" title="Verification result"
+          data-include="TestVectors/revocationRevoked/verifyResult.json"
+          data-include-format="text"></pre>
+      </section>
+
+      <section id="vector-multi">
+        <h3>Derived Proof: Two Credentials</h3>
+        <p>
+The holder presents the degree credential (revealing `degree` and proving
+`year &lt;= 2022`) and an employee badge from another issuer (revealing the
+`names` group `role` and `department`). One aggregated proof covers both, and
+it shows that both credentials hold the same [=link secret=]. The badge's
+issuance files are in `multiCredential/badgeIssuance/`.
+        </p>
+        <pre class="example nohighlight vector" title="Presentation request"
+          data-include="TestVectors/multiCredential/presentationRequest.json"
+          data-include-format="text"></pre>
+        <pre class="example nohighlight vector" title="Presentation"
+          data-include="TestVectors/multiCredential/presentation.json"
+          data-include-format="text"></pre>
+        <pre class="example nohighlight vector" title="Second derived credential proof value, decoded"
+          data-include="TestVectors/multiCredential/credential1ProofValueDecoded.json"
+          data-include-format="text"></pre>
+        <pre class="example nohighlight vector" title="Verification result"
+          data-include="TestVectors/multiCredential/verifyResult.json"
+          data-include-format="text"></pre>
+      </section>
+
+      <section id="negative-vectors">
+        <h3>Negative and Edge Vectors</h3>
+        <p>
+Each case below changes the presentation of [[[#vector-derived-predicate]]],
+or checks it against a different request. "Expected" is the result this
+specification requires: "reject" means an error, or `verified` `false`.
+"anoncreds-rs" is the result of [[ANONCREDS-RS]] at `af3ff59`. The presentation
+for each case is in `negative/&lt;case&gt;/presentation.json`, and all cases
+are listed in `negative/cases.json`.
+        </p>
+        <table class="simple">
+          <thead><tr><th>Case</th><th>Change</th><th>Expected</th><th>anoncreds-rs</th></tr></thead>
+          <tbody>
+            <tr><td>`tamperedRevealedValue`</td><td>A revealed value (`degree`) is changed.</td><td>reject</td><td><strong>`true`</strong></td></tr>
+            <tr><td>`missingPredicateMarker`</td><td>The predicate marker `age: true` is removed.</td><td>reject</td><td>error: Presentation does not contain predicate age</td></tr>
+            <tr><td>`wrongCredentialProofPurpose`</td><td>The derived credential proof uses `authentication`.</td><td>reject</td><td>error: unexpected proof purpose</td></tr>
+            <tr><td>`wrongPresentationProofPurpose`</td><td>The presentation proof uses `assertionMethod`.</td><td>reject</td><td>error: unexpected proof purpose</td></tr>
+            <tr><td>`wrongProofValueTag`</td><td>The derived credential proof carries tag `3`.</td><td>reject</td><td>error: does not contain credential presentation proof</td></tr>
+            <tr><td>`unknownCryptosuite`</td><td>The derived credential proof names `anoncreds-2024`.</td><td>reject</td><td><strong>`true`</strong></td></tr>
+            <tr><td>`missingUndefinedTermsContext`</td><td>The derived credential's `@context` holds only the VC v2 context, so its `credentialSubject` names are undefined.</td><td>reject</td><td><strong>`true`</strong></td></tr>
+            <tr><td>`corruptedPresentationProofValue`</td><td>One bit of the presentation proof value is flipped.</td><td>reject</td><td>`false`</td></tr>
+            <tr><td>`wrongNonce`</td><td>The request used for verification has another nonce.</td><td>reject</td><td>`false`</td></tr>
+            <tr><td>`alteredChallengeProperty`</td><td>The `challenge` property is changed.</td><td>reject</td><td><strong>`true`</strong></td></tr>
+            <tr><td>`alteredIssuerProperty`</td><td>The derived credential's `issuer` is changed.</td><td>reject</td><td>error: Inconsistent issuer ID</td></tr>
+            <tr><td>`alteredTypeProperty`</td><td>The derived credential's `type` gains a value. The shape is valid, but `type` is not protected (see [[[#uncovered-properties]]]).</td><td>accept</td><td>`true`</td></tr>
+            <tr><td>`retypedRevealedInteger`</td><td>A revealed `year` of `2020` is presented as `"2020"` (see [[[#encoding-collisions]]]).</td><td>accept</td><td>`true`</td></tr>
+          </tbody>
+        </table>
+        <pre class="example nohighlight vector" title="negative/cases.json"
+          data-include="TestVectors/negative/cases.json"
+          data-include-format="text"></pre>
+        <pre class="example nohighlight vector" title="tamperedRevealedValue presentation"
+          data-include="TestVectors/negative/tamperedRevealedValue/presentation.json"
+          data-include-format="text"></pre>
+      </section>
     </section>
   </body>
 </html>

@@ -1,0 +1,15 @@
+{
+  "nonce": "1206530622027393631042263",
+  "name": "year-reveal",
+  "version": "1.0",
+  "requested_attributes": {
+    "attr_year": {
+      "name": "year",
+      "restrictions": null,
+      "non_revoked": null
+    }
+  },
+  "requested_predicates": {},
+  "non_revoked": null,
+  "ver": "1.0"
+}

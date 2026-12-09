@@ -1,0 +1,17 @@
+[package]
+name = "vc-di-anoncreds-vectors"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Generates and checks the test vectors for the anoncreds-2023 Data Integrity cryptosuite specification."
+
+[dependencies]
+# Pinned to the commit the specification was written against.
+anoncreds = { git = "https://github.com/anoncreds/anoncreds-rs", rev = "af3ff59f680ea89db8b86a51ee470673358539b5" }
+serde = "1"
+serde_json = { version = "1", features = ["preserve_order"] }
+rmp-serde = "1"
+rmpv = "1"
+base64 = "0.22"
+hex = "0.4"
+sha2 = "0.10"

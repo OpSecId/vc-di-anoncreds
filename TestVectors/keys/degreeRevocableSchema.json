@@ -1,0 +1,12 @@
+{
+  "name": "Degree",
+  "version": "1.0",
+  "attrNames": [
+    "name",
+    "degree",
+    "major",
+    "year",
+    "age"
+  ],
+  "issuerId": "did:example:university"
+}

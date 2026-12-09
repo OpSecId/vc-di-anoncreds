@@ -1,0 +1,7 @@
+{
+  "cryptosuite": "anoncreds-2023",
+  "type": "DataIntegrityProof",
+  "proofPurpose": "authentication",
+  "verificationMethod": "did:example:university/anoncreds/v0/CLAIM_DEF/degree/revocable",
+  "challenge": "433536651671587963732897"
+}
