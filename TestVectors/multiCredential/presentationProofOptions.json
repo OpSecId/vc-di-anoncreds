@@ -1,0 +1,7 @@
+{
+  "cryptosuite": "anoncreds-2023",
+  "type": "DataIntegrityProof",
+  "proofPurpose": "authentication",
+  "verificationMethod": "did:example:employer/anoncreds/v0/CLAIM_DEF/badge/default",
+  "challenge": "875900036937437870664350"
+}

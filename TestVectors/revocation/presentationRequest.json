@@ -1,0 +1,28 @@
+{
+  "nonce": "1159602742650349897163891",
+  "name": "degree-not-revoked",
+  "version": "1.0",
+  "requested_attributes": {
+    "attr_degree": {
+      "name": "degree",
+      "restrictions": {
+        "cred_def_id": "did:example:university/anoncreds/v0/CLAIM_DEF/degree/revocable"
+      },
+      "non_revoked": null
+    }
+  },
+  "requested_predicates": {
+    "pred_age": {
+      "name": "age",
+      "p_type": ">=",
+      "p_value": 18,
+      "restrictions": null,
+      "non_revoked": null
+    }
+  },
+  "non_revoked": {
+    "from": 1767225600,
+    "to": 1767229260
+  },
+  "ver": "1.0"
+}

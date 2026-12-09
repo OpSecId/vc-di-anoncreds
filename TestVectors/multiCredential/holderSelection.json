@@ -1,0 +1,22 @@
+[
+  {
+    "credential": 0,
+    "revealedReferents": [
+      "attr_degree"
+    ],
+    "unrevealedReferents": [],
+    "predicateReferents": [
+      "pred_year"
+    ],
+    "timestamp": null
+  },
+  {
+    "credential": 1,
+    "revealedReferents": [
+      "attr_role"
+    ],
+    "unrevealedReferents": [],
+    "predicateReferents": [],
+    "timestamp": null
+  }
+]

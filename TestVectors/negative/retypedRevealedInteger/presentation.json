@@ -1,0 +1,39 @@
+{
+  "@context": [
+    "https://www.w3.org/ns/credentials/v2",
+    "https://www.w3.org/ns/credentials/undefined-terms/v2"
+  ],
+  "type": [
+    "VerifiablePresentation"
+  ],
+  "verifiableCredential": [
+    {
+      "@context": [
+        "https://www.w3.org/ns/credentials/v2",
+        "https://www.w3.org/ns/credentials/undefined-terms/v2"
+      ],
+      "type": [
+        "VerifiableCredential"
+      ],
+      "issuer": "did:example:university",
+      "credentialSubject": {
+        "year": 2020
+      },
+      "proof": {
+        "cryptosuite": "anoncreds-2023",
+        "type": "DataIntegrityProof",
+        "proofPurpose": "assertionMethod",
+        "verificationMethod": "did:example:university/anoncreds/v0/CLAIM_DEF/degree/default",
+        "proofValue": "ukgKDqXNjaGVtYV9pZNk1ZGlkOmV4YW1wbGU6dW5pdmVyc2l0eS9hbm9uY3JlZHMvdjAvU0NIRU1BL2RlZ3JlZS8xLjCrY3JlZF9kZWZfaWTZPGRpZDpleGFtcGxlOnVuaXZlcnNpdHkvYW5vbmNyZWRzL3YwL0NMQUlNX0RFRi9kZWdyZWUvZGVmYXVsdKlzdWJfcHJvb2aCrXByaW1hcnlfcHJvb2aCqGVxX3Byb29mhq5yZXZlYWxlZF9hdHRyc4GkeWVhcpIHzOSnYV9wcmltZdwBAMz7N8zNzL5dzMzMnXVHzMM9Rsz4NzHMqMynzMDM4sy2T3djDQrMoSpczLhUKcyJzKDM9szXzI0ZFRBLzKvMwcz6zOnMniZzzOsbPRYrzIHMnGkSa8yYzJjMxcy6SQ4dE3rM-czNDiNQfMyVTcyuzPnMk0VbzKxzIMyBFQlIaMzYzOoSVnTM5cy9zI5cMlBZBCgPzP0qbV_MwTPM6MzbzN8jYiXMx2liXU3MoczRzKrMr3jMvCjMoMzgDMyZzIpTzJTMhsyuzIUZzJHM1mBOJxPMykLMu8z6YCZ5zL_MmsyuzNowzK3M_W1kEU5_YXUAzJnMxm5qHsyNzK5BA8yEZUMszMDM58ydzLLM5G3MoMzSC8z4Mcy_zOLM_8y6zM7M93vMhjc4Ni_MyALMz8zhBSsEzITMtg9qT8z8zIxObczSzJPMxsywzINqzJLMxHHMxwfMslLMsCPM78zQzO7MxMyEfB1dBj4WNszHAsy4zMbM2k9CaMzXGsy_zL2hZdwAOU47MWjM4syJVRFIzL4RMMyYWsypNVfMpsyPXx5IRB5hb8zILATM1MydzLYYDGTMu8yBWyrM78yHzLfM7ELMqgIREWHM38zyzNXMu8zFzOnMlcz0oXbcAX8NJCNfzINMeMyszOzM9syxzKgybMytzNR5dBlaIhLM0m0weczhzOrM013MyWIqX8yoSwJXzN4LNEXM0C3MhxbMt3B1bTjM12oyzN_MxzRKfCzMkcztbFXM9ghgZnIsYlvMscyBQTsQzKXM7MySzPTMqiLM6cyOzOzMthDMwcyYzN_M1MzpcxRCzJPMinUkzOfMr1YgzMRJzLDMiSLM1B8tzN0KzPLMo3dzzKQMzIbMk8ykzMXM-T3My1YrzNHM-VlvzKwXzNvMxczczKjMiRDMrcyqE3rM7MytzMJ0EmjMnMyszPxYzJnM_8zFHnZjQi3MiGTMmsz-fsybzJTMiMzEGszAzPvMtMzZC8zszJM6LsyqXcyjcszxYMz7P8zaBcyWzMLMx2_MtsyeS2fMnGjM2WkkT3ZhzI_MlQjMuszkzMPMzkRfeznMqcz4Msy_zMjM4cz9Mz3Ms0UWzNfM-m3MmldSzKdTNjTMoxvMrMy9zOw_zKHM5sz4BRltzLLM88zCzKPMn8yCXRPMvDsCHMyfB1rMhczizNnMw2LMynLMixpIzM4UzKdtzKzMri3M9czlPszOzO_Mri5DWF10WX5KT8zfzPzMvyfMzifMi2JQzOwmzM5_NCxQzN4oLQrMsETMmCHMo8yhzMpUXRvM3MzAEHfMun7MsSTM5MzszPkyzLM6LszTSVLMkMzUS8zhJWDMtMyAT8zlzOh_zJtJzMcMzJd1BMz9JBIPFX0ME8z-zPAozJcReMyMzN2hbYWkbmFtZdwASsyczJwXIyR_YszQT3YOX8yszNLMwsy3IRIZzPY-VszQfMzLzMfMnMzczObM0cyXXRnM9UzM-szRzKQIzMjMrABBzJjMoMzuT8zHzJTMqsz-BVjMmcyufD3M-ybM6gUQSczKW2TMvMyqzOFSPFrM_DqmZGVncmVl3ABKzPw-cXFpM8y5Fcy4E8yEHsz2zM9CzJkUKMzxzIoizPMdU8zZDGXMzMzOzMIDPVlBU23MtRvMzMzZzMR1zOEGR8zYQWjMiMyMzP3MkcylzPcYbkQ7zMBESsyjasyczOxhzN1ZzIkvzNHM9MyveKNhZ2XcAErMk8zqzMhDzP8wRsydzLHMiREqzL7MpcyfzO9ozJMmzMtHXsyWzNUbzLhcKsyXzPVCKGBwEA3MjEbM4homJ8zDA8zuzOtmVThFzLwQzIMfzJ_MlMyHAsyyBMzfczsNUszazPE8zKcOZszlzPMHpW1ham9y3ABKzIDM6H9gzJ7MsD_Mvsz_PWbMjcyuN8yozNBWzMg7JsyULmHMzcyxzNhQNMzJBcyrzLzM58zWzPXM9X3M5gARzO8WzMHMjszSzLsqzKQCIszKzK8AzLfMssy3zLVDzIbMiicdzK_M9sy-zM_Mu8yUJFAOzO0uzKatbWFzdGVyX3NlY3JldNwASh7MlSVOZTzMw0Yxa8zrW8yNNcyeFczUXWrMjl3MswbMhMyMzNzMlsytQXI9YcyMzJHM6gp-G8zWzNlWzLzM7sySOcziAMzODRLMtCYCHXDMpWd1zIcMzP3M2mVuA8zVf8zRzLlqHsy8F8zCom0y3AEwzMAsC8zhTWxcCGxLHsz2zJbMm8yyEHUzzK0wf8yPzIjM4syVVMySzOLMuzR3ZczeCczBWMzDzOlBScyZacz5MRfMisydc8yHzKnMlczSzOpuQglKc1TMnMzGR8z4zKoqJcyJN8yzzNnM8cyEPsylzOJnFW7Ml3vM7kdXzPpFzIvMgMzMQzzMgwtPX2FwzLofzIrMwMzDzL7M7cz7zKpszO4hzJJYVmTM0ynMhszNzL3M3MySdgBxzLnMzkXMunTMj2DM3Q9ZQH0EWicbzJnM3cyjTcyjzLnM5sz7zMjMwEIaXx_MilRlO8yQzL7MwAbMhT_Mgi4mzMp_V1PMy8zhcsz9zNdEAV7M8UrMpBtXzLTMzU4azLDM48zMzIg2zMUAzL_M6EHMjcywQ8yhC8yMLcyOzL9VzPB1zLbMyyDM-XDM-wLM7ADM2cyZzO8vzKRpzL7M9mtkWkM5Hw5zzPHM8cyDHmnM2wNjzLzMySNuzMdwzPrM4cyuYm3MoczHzNw7Zz3MlMzyKszqVyACQ8ylzIpGOUXM3hXMhVPM28yOzIEfSsyae8yZQszoE8yXBwVgzNkOYczozJnMxMyGb8z4ccyRHU0JqWdlX3Byb29mc5Cvbm9uX3Jldm9jX3Byb29mwA"
+      }
+    }
+  ],
+  "proof": {
+    "cryptosuite": "anoncreds-2023",
+    "type": "DataIntegrityProof",
+    "proofPurpose": "authentication",
+    "verificationMethod": "did:example:university/anoncreds/v0/CLAIM_DEF/degree/default",
+    "proofValue": "ukgOBqmFnZ3JlZ2F0ZWSCpmNfaGFzaNwAIDINfcyESilVzIwQPczdJjrM6cyRWWxFfcyuzKvMkSU5zLnMx8z0JMy1c8ybbKZjX2xpc3SR3AEAzPs3zM3Mvl3MzMyddUfMwz1GzPg3McyozKfMwMzizLZPd2MNCsyhKlzMuFQpzInMoMz2zNfMjRkVEEvMq8zBzPrM6cyeJnPM6xs9FivMgcycaRJrzJjMmMzFzLpJDh0Tesz5zM0OI1B8zJVNzK7M-cyTRVvMrHMgzIEVCUhozNjM6hJWdMzlzL3MjlwyUFkEKA_M_SptX8zBM8zozNvM3yNiJczHaWJdTcyhzNHMqsyveMy8KMygzOAMzJnMilPMlMyGzK7MhRnMkczWYE4nE8zKQsy7zPpgJnnMv8yazK7M2jDMrcz9bWQRTn9hdQDMmczGbmoezI3MrkEDzIRlQyzMwMznzJ3MsszkbcygzNILzPgxzL_M4sz_zLrMzsz3e8yGNzg2L8zIAszPzOEFKwTMhMy2D2pPzPzMjE5tzNLMk8zGzLDMg2rMkszEcczHB8yyUsywI8zvzNDM7szEzIR8HV0GPhY2zMcCzLjMxszaT0JozNcazL_MvQ",
+    "challenge": "1206530622027393631042263"
+  }
+}

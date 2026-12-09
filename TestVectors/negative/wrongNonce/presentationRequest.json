@@ -1,0 +1,34 @@
+{
+  "nonce": "220449853580442760766634",
+  "name": "age-check",
+  "version": "1.0",
+  "requested_attributes": {
+    "attr_degree": {
+      "name": "degree",
+      "restrictions": {
+        "cred_def_id": "did:example:university/anoncreds/v0/CLAIM_DEF/degree/default"
+      },
+      "non_revoked": null
+    }
+  },
+  "requested_predicates": {
+    "pred_year": {
+      "name": "year",
+      "p_type": "<",
+      "p_value": 2025,
+      "restrictions": null,
+      "non_revoked": null
+    },
+    "pred_age": {
+      "name": "age",
+      "p_type": ">=",
+      "p_value": 18,
+      "restrictions": {
+        "cred_def_id": "did:example:university/anoncreds/v0/CLAIM_DEF/degree/default"
+      },
+      "non_revoked": null
+    }
+  },
+  "non_revoked": null,
+  "ver": "1.0"
+}

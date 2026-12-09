@@ -1,0 +1,29 @@
+{
+  "nonce": "946485110910104347954313",
+  "name": "degree-check",
+  "version": "1.0",
+  "requested_attributes": {
+    "attr_degree": {
+      "name": "degree",
+      "restrictions": {
+        "cred_def_id": "did:example:university/anoncreds/v0/CLAIM_DEF/degree/default"
+      },
+      "non_revoked": null
+    },
+    "attr_major": {
+      "name": "major",
+      "restrictions": null,
+      "non_revoked": null
+    },
+    "attr_name": {
+      "name": "name",
+      "restrictions": {
+        "cred_def_id": "did:example:university/anoncreds/v0/CLAIM_DEF/degree/default"
+      },
+      "non_revoked": null
+    }
+  },
+  "requested_predicates": {},
+  "non_revoked": null,
+  "ver": "1.0"
+}
