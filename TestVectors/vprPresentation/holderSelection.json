@@ -1,0 +1,23 @@
+[
+  {
+    "credential": 0,
+    "revealedReferents": [
+      "q0-name",
+      "q0-degree"
+    ],
+    "unrevealedReferents": [],
+    "predicateReferents": [
+      "q0-age-gte"
+    ],
+    "timestamp": 1767225660
+  },
+  {
+    "credential": 1,
+    "revealedReferents": [
+      "q1-role"
+    ],
+    "unrevealedReferents": [],
+    "predicateReferents": [],
+    "timestamp": null
+  }
+]
