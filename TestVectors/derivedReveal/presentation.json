@@ -33,7 +33,6 @@
     "cryptosuite": "anoncreds-2023",
     "type": "DataIntegrityProof",
     "proofPurpose": "authentication",
-    "verificationMethod": "did:example:university/anoncreds/v0/CLAIM_DEF/degree/default",
     "proofValue": "ukgOBqmFnZ3JlZ2F0ZWSCpmNfaGFzaNwAIBZ3fsyezMfMqSTM7HrMucyvzPzM33HMk2vMoMyyYh7Mj1PMicypdszpE8zLzK_Mmsz2J6ZjX2xpc3SR3AEAXAg8SwTM78y0zODMgsz_OWFaAcz3AENEdEHMn3rMni4gJsyla8zpzKDMpczXzNwPzPbM1MyDHG_M9MzIP1zMj2FKzJwjzMbMnQ3MlG_M4cz4fiE2IMzlzOdwzMZ0zMAkzLvM_MzYVMyYzN0yVlcezLrMi8zxzIbMycymHlnMlDoszPoXZh3M1szFADF1BQPMtEHM9BHMp8ygW8zueczFVMzEIsyGUxVVzJ8RzJrMwcz7zK7M88yvzOJZGU4qzPrM7Mz4zLpeLCp8zL16zOfM7CXMhczBzP7M9MyqEElLzJcOzIPMp8zwzOfMnsz0LUXM-My2LV96zMrM4UbM4MylYywyeCzMjMzFGh4bzN_Mkj7M2My0O8zpzJN5GHfMvmDMpiJuzKwmb2pnDk1VUczHVQTM4syEzKlYWWgqNMzzzLHM4xnM9syhzKZpzIxXzOnMqczKYcy1zIEaKcywbcykOsz8LRPMzT4izKwvzP8GVx3MuTPMx8zEzN_M-FA",
     "challenge": "946485110910104347954313"
   }

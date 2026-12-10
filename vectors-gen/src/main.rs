@@ -129,10 +129,34 @@ fn swap_context(v: &mut Value, to_url: bool) {
     }
 }
 
-/// Writes a value as pretty JSON, in the spec's form (undefined-terms context).
+/// A presentation proof has no `verificationMethod` in the spec. anoncreds-rs
+/// writes the `cred_def_id` of the last credential there and requires it when
+/// parsing. With `to_spec` true this removes it from a presentation's proof;
+/// with `to_spec` false it puts the anoncreds-rs value back. The property is
+/// not covered by the proof.
+fn swap_presentation_vm(v: &mut Value, to_spec: bool) {
+    if v.get("verifiableCredential").is_none() || !v["proof"].is_object() {
+        return;
+    }
+    if to_spec {
+        v["proof"].as_object_mut().unwrap().remove("verificationMethod");
+    } else if v["proof"].get("verificationMethod").is_none() {
+        let last = v["verifiableCredential"]
+            .as_array()
+            .and_then(|vcs| vcs.last())
+            .map(|vc| first_proof(vc)["verificationMethod"].clone());
+        if let Some(vm) = last {
+            v["proof"]["verificationMethod"] = vm;
+        }
+    }
+}
+
+/// Writes a value as pretty JSON, in the spec's form (undefined-terms context,
+/// no presentation proof verificationMethod).
 fn write_json<T: Serialize + ?Sized>(dir: &Path, name: &str, value: &T) -> Value {
     let mut v = serde_json::to_value(value).expect("serialize");
     swap_context(&mut v, true);
+    swap_presentation_vm(&mut v, true);
     fs::create_dir_all(dir).unwrap();
     let mut s = serde_json::to_string_pretty(&v).unwrap();
     s.push('\n');
@@ -275,6 +299,7 @@ fn verify_vp(
     // @context and rejects the undefined-terms URL, so convert back first.
     let mut vp = vp.clone();
     swap_context(&mut vp, false);
+    swap_presentation_vm(&mut vp, false);
     let presentation: W3CPresentation = match serde_json::from_value(vp) {
         Ok(p) => p,
         Err(e) => return format!("error: {e}"),

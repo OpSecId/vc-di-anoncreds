@@ -261,9 +261,9 @@ proofs, and the shape of the credentials and presentations they secure.
       <section id="verification-methods">
         <h3>Verification Methods</h3>
         <p>
-The [=verification method=] of every `anoncreds-2023` proof is a
-[=credential definition=]. The `verificationMethod` property of the proof
-MUST be the identifier of that credential definition, as a string. A verifier
+The [=verification method=] of a [=base proof=] or a [=derived credential
+proof=] is a [=credential definition=]. The `verificationMethod` property of
+the proof MUST be the identifier of that credential definition, as a string. A verifier
 resolves the identifier to the credential definition with the AnonCreds
 method named in the identifier [[ANONCREDS-SPEC]].
         </p>
@@ -272,14 +272,14 @@ The credential definition MUST have `type` `CL`. Its `issuerId` MUST equal
 the `issuer` property of the credential. Its `schemaId` MUST equal the
 `schema_id` component of the proof value.
         </p>
-        <p class="issue" title="The presentation proof has no holder key">
-The [=presentation proof=] is not signed by a key of the holder. The holder is
-bound only by knowledge of the [=link secret=]. [[ANONCREDS-RS]] sets the
-presentation proof's `verificationMethod` to the credential definition
-identifier of the last credential in the presentation, and its source code
-calls this a temporary hack. Verifiers MUST NOT draw any conclusion from the
-`verificationMethod` of a [=presentation proof=]. A later version could define
-a verification method for the link secret.
+        <p>
+A [=presentation proof=] has no verification method, and MUST NOT have a
+`verificationMethod` property. [[VC-DATA-INTEGRITY]] makes the property
+optional; everything needed to verify a presentation proof comes from the
+[=credential definitions=] of the derived credentials it covers. The holder
+is not bound by a key. It is bound by knowledge of the [=link secret=], which
+every derived credential's sub-proof contains and which the presentation proof
+shows is the same in all of them.
         </p>
       </section>
 
@@ -302,7 +302,10 @@ MUST be `assertionMethod` for a [=base proof=] or a [=derived credential
 proof=], and `authentication` for a [=presentation proof=].
             </dd>
             <dt>`verificationMethod`</dt>
-            <dd>See [[[#verification-methods]]].</dd>
+            <dd>
+MUST be present in a [=base proof=] or a [=derived credential proof=], and MUST
+NOT be present in a [=presentation proof=]. See [[[#verification-methods]]].
+            </dd>
             <dt>`proofValue`</dt>
             <dd>
 MUST be a string produced by [[[#serialize-proof-value]]], with tag `1`, `2`,
@@ -339,7 +342,6 @@ both forms.
   "cryptosuite": "anoncreds-2023",
   "type": "DataIntegrityProof",
   "proofPurpose": "authentication",
-  "verificationMethod": "did:example:university/anoncreds/v0/CLAIM_DEF/degree/default",
   "challenge": "155273288753162087304876",
   "proofValue": "ukgOBqmFnZ3JlZ2F0ZWSCpmNfaGFzaNwAICU1zK4…"
 }</pre>
@@ -389,7 +391,10 @@ accepts `issuer` only as a string, not as a map. It rejects a credential or
 presentation that has a member outside its fixed set: for a credential,
 `@context`, `type`, `issuer`, `credentialSubject`, `proof`, `id`, and
 `validFrom`; for a presentation, `@context`, `type`, `verifiableCredential`,
-and `proof`.
+and `proof`. In a presentation proof it writes `verificationMethod` as the
+credential definition identifier of the last credential, which its source
+calls a temporary hack, and its parser requires that property. The vectors
+omit it; [[[#test-vectors]]] explains how they are checked.
         </p>
         <pre class="example nohighlight vector" title="A credential with a base proof"
           data-include="TestVectors/base/processedCredential.json"
@@ -720,7 +725,6 @@ request it kept.
       "cryptosuite": "anoncreds-2023",
       "type": "DataIntegrityProof",
       "proofPurpose": "authentication",
-      "verificationMethod": "did:example:employer/anoncreds/v0/CLAIM_DEF/badge/default",
       "proofValue": "ukgOBqmFnZ3JlZ2F0ZWSCpmNfaGFzaNwAIG1JzPT...",
       "challenge": "560633294024402666459342"
     }
@@ -1215,8 +1219,7 @@ and, if present, `id` and `validFrom` of the credential, plus
             <li>
 Let |presentationProof| be a map with `type` `DataIntegrityProof`,
 `cryptosuite` `anoncreds-2023`, `proofPurpose` `authentication`,
-`verificationMethod` the `cred_def_id` of the last selection (see the issue in
-[[[#verification-methods]]]), `challenge` the decimal string of
+`challenge` the decimal string of
 |request|.`nonce`, and `proofValue` the result of
 [[[#serialize-proof-value]]] with tag `3` and a map whose only member is
 `aggregated`, the aggregated proof.
@@ -1278,8 +1281,9 @@ error.
             </li>
             <li>
 Let |proof| be |presentation|.`proof`. If its `type` is not
-`DataIntegrityProof`, its `cryptosuite` is not `anoncreds-2023`, or its
-`proofPurpose` is not `authentication`, raise an error.
+`DataIntegrityProof`, its `cryptosuite` is not `anoncreds-2023`, its
+`proofPurpose` is not `authentication`, or it has a `verificationMethod`
+property, raise an error.
             </li>
             <li id="verify-challenge">
 If |proof|.`challenge` is not the decimal string of |request|.`nonce`, raise an
@@ -1682,12 +1686,16 @@ next to this document. Its command `verify TestVectors` checks the committed
 vectors again: each presentation gives its recorded result, each proof value
 decodes to its recorded structure, and each attribute encodes as recorded.
       </p>
-      <p class="note" title="Context rewriting">
-The generator replaces the inline `@vocab` object that anoncreds-rs writes
-with the undefined-terms context URL ([[[#document-shape]]]). Before it passes
-a presentation to anoncreds-rs for verification, it puts the object back.
-`@context` is not covered by any proof, so the proof values are exactly the
-ones anoncreds-rs produced.
+      <p class="note" title="Rewriting anoncreds-rs output">
+The generator makes two changes to what anoncreds-rs writes. It replaces the
+inline `@vocab` object with the undefined-terms context URL
+([[[#document-shape]]]), and it removes `verificationMethod` from each
+presentation proof ([[[#verification-methods]]]). Before it passes a
+presentation to anoncreds-rs for verification, it reverses both: it puts the
+object back, and it sets the presentation proof's `verificationMethod` to the
+`cred_def_id` of the last derived credential, as anoncreds-rs does. Neither
+property is covered by any proof, so the proof values are exactly the ones
+anoncreds-rs produced.
       </p>
       <p class="note" title="Randomized output">
 CL signatures and proofs use fresh randomness. Running `generate` again gives
