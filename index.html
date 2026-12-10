@@ -588,6 +588,179 @@ examples use the `https://www.w3.org/ns/credentials/undefined-terms/v2`
 context instead.
         </p>
       </section>
+
+      <section id="presentation-exchange">
+        <h3>Presentation</h3>
+        <p>
+A [=verifier=] asks for a presentation with a verifiable presentation request
+made of `QueryByExample` items. Each item asks for one credential. Its
+`example` holds only `credentialSubject`, because `@context` and `type` say
+nothing about an `anoncreds-2023` credential beyond what [[VC-DATA-MODEL-2.0]]
+already requires. The holder and the verifier each turn the request into an
+AnonCreds [=presentation request=] by running [[[#derive-presentation-request]]].
+No `exchangeData` is needed in either direction.
+        </p>
+        <table class="simple">
+          <thead><tr><th>Verifiable presentation request</th><th>[=Presentation request=]</th></tr></thead>
+          <tbody>
+            <tr><td>`challenge`</td><td>`nonce`</td></tr>
+            <tr><td>`credentialSubject` member with the value `""`</td><td>requested attribute</td></tr>
+            <tr><td>`credentialSubject` member with an operator map, such as `{"$gte": 18}`</td><td>requested predicate</td></tr>
+            <tr><td>`acceptedIssuers`</td><td>`issuer_id` restriction</td></tr>
+            <tr><td>`acceptedSchemas`</td><td>`schema_id` restriction</td></tr>
+            <tr><td>`acceptedVerificationMethods`</td><td>`cred_def_id` restriction</td></tr>
+            <tr><td>(none)</td><td>`non_revoked`, always set</td></tr>
+          </tbody>
+        </table>
+        <p>
+A presentation exchange has the following steps:
+        </p>
+        <ol>
+          <li>
+The holder starts the exchange by sending an HTTP POST to the exchange URL with
+an empty JSON object (`{}`) as the body.
+          </li>
+          <li>
+The workflow service responds with a verifiable presentation request. Its
+`challenge` is a new nonce, written as a decimal string (see
+[[[#nonce-and-replay]]]). The workflow service runs
+[[[#derive-presentation-request]]] with the current time and keeps the result
+in the exchange state.
+          </li>
+          <li>
+The holder runs [[[#derive-presentation-request]]] with its own current time,
+chooses a credential for each query, and runs [[[#create-derived-proof]]]. It
+sends the resulting [=verifiable presentation=].
+          </li>
+          <li>
+The workflow service runs [[[#verify-derived-proof]]] with the presentation
+request it kept.
+          </li>
+        </ol>
+
+        <pre class="example nohighlight"
+          title="Verifier request for a degree, an age predicate, and a role (step 2)">
+{
+  "verifiablePresentationRequest": {
+    "query": [{
+      "type": "QueryByExample",
+      "credentialQuery": {
+        "reason": "Show your degree and prove that you are 18 or older.",
+        "example": {
+          "credentialSubject": { "name": "", "degree": "", "age": { "$gte": 18 } }
+        },
+        "acceptedIssuers": [{ "issuer": "did:example:university" }],
+        "acceptedSchemas": [{
+          "schema": "did:example:university/anoncreds/v0/SCHEMA/degree/1.0"
+        }],
+        "acceptedVerificationMethods": [{
+          "verificationMethod": "did:example:university/anoncreds/v0/CLAIM_DEF/degree/revocable"
+        }],
+        "acceptedCryptosuites": [{ "cryptosuite": "anoncreds-2023" }]
+      }
+    }, {
+      "type": "QueryByExample",
+      "credentialQuery": {
+        "reason": "Show your role.",
+        "example": { "credentialSubject": { "role": "" } },
+        "acceptedIssuers": [{ "issuer": "did:example:employer" }],
+        "acceptedCryptosuites": [{ "cryptosuite": "anoncreds-2023" }]
+      }
+    }],
+    "challenge": "560633294024402666459342"
+  }
+}
+        </pre>
+
+        <pre class="example nohighlight"
+          title="Holder response with the derived presentation (step 3)">
+{
+  "verifiablePresentation": {
+    "@context": [
+      "https://www.w3.org/ns/credentials/v2",
+      "https://www.w3.org/ns/credentials/undefined-terms/v2"
+    ],
+    "type": ["VerifiablePresentation"],
+    "verifiableCredential": [{
+      "@context": [
+        "https://www.w3.org/ns/credentials/v2",
+        "https://www.w3.org/ns/credentials/undefined-terms/v2"
+      ],
+      "type": ["VerifiableCredential"],
+      "issuer": "did:example:university",
+      "credentialSubject": {
+        "degree": "Bachelor of Science",
+        "age": true,
+        "name": "Alice Garcia"
+      },
+      "proof": {
+        "cryptosuite": "anoncreds-2023",
+        "type": "DataIntegrityProof",
+        "proofPurpose": "assertionMethod",
+        "verificationMethod": "did:example:university/anoncreds/v0/CLAIM_DEF/degree/revocable",
+        "proofValue": "ukgKFqXNjaGVtYV9pZNk1ZGlkOmV4YW1wbGU6dW5..."
+      }
+    }, {
+      "@context": [
+        "https://www.w3.org/ns/credentials/v2",
+        "https://www.w3.org/ns/credentials/undefined-terms/v2"
+      ],
+      "type": ["VerifiableCredential"],
+      "issuer": "did:example:employer",
+      "credentialSubject": { "role": "Engineer" },
+      "proof": {
+        "cryptosuite": "anoncreds-2023",
+        "type": "DataIntegrityProof",
+        "proofPurpose": "assertionMethod",
+        "verificationMethod": "did:example:employer/anoncreds/v0/CLAIM_DEF/badge/default",
+        "proofValue": "ukgKDqXNjaGVtYV9pZNkyZGlkOmV4YW1wbGU6ZW1..."
+      }
+    }],
+    "proof": {
+      "cryptosuite": "anoncreds-2023",
+      "type": "DataIntegrityProof",
+      "proofPurpose": "authentication",
+      "verificationMethod": "did:example:employer/anoncreds/v0/CLAIM_DEF/badge/default",
+      "proofValue": "ukgOBqmFnZ3JlZ2F0ZWSCpmNfaGFzaNwAIG1JzPT...",
+      "challenge": "560633294024402666459342"
+    }
+  }
+}
+        </pre>
+
+        <p class="note" title="Revocation is always requested">
+The derived [=presentation request=] always has a `non_revoked` interval,
+because the verifier does not know in advance which [=credential
+definition=] the holder will use. A [=credential definition=] supports
+revocation when its `value` has a `revocation` member. For a credential that
+does not, [[ANONCREDS-RS]] ignores the interval. For one that does, the
+holder's interval only causes a non-revocation proof to be included; its
+value is not checked. Only the verifier's interval is checked against the
+proof's `timestamp`, so the holder does not need to know the verifier's time.
+[[[#vector-vpr]]] uses different times for the holder and the verifier.
+        </p>
+
+        <p class="note" title="No domain">
+This cryptosuite allows no proof options other than `challenge`, so a holder
+cannot bind a `domain`. A verifiable presentation request for this
+cryptosuite omits `domain`, and the verifier relies on the nonce, which is
+new for each exchange.
+        </p>
+
+        <p class="issue" title="Query members not defined by VCALM">
+[[VCALM]] defines `acceptedIssuers` but not `acceptedSchemas` or
+`acceptedVerificationMethods`. This section adds them as members of
+`credentialQuery`. `acceptedVerificationMethods` is not specific to this
+cryptosuite: for any Data Integrity proof it limits the keys a verifier
+accepts.
+        </p>
+
+        <p class="issue" title="Predicates in a query example">
+`QueryByExample` does not define operator maps such as `{"$gte": 18}` as
+member values of `example`. This section uses them to express AnonCreds
+predicates.
+        </p>
+      </section>
     </section>
 
     <!-- ============================================================ -->
@@ -1228,6 +1401,88 @@ can be satisfied by different credentials. AnonCreds intends a `names` group
 to come from one credential. A later version could require that.
           </p>
         </section>
+
+        <section id="derive-presentation-request">
+          <h4>Derive Presentation Request</h4>
+          <p>
+This algorithm turns a verifiable presentation request [[VCALM]] into a
+[=presentation request=]. Both the holder and the verifier run it (see
+[[[#presentation-exchange]]]). Its inputs are a verifiable presentation
+request |vpr| and an integer |to|, the current time in seconds since the Unix
+epoch. It raises an error or returns a [=presentation request=].
+          </p>
+          <ol class="algorithm">
+            <li>
+If |vpr|.`challenge` is not a non-empty string of decimal digits, raise an
+error.
+            </li>
+            <li>
+Let |attributes| and |predicates| be empty maps.
+            </li>
+            <li>
+For each item |query| of |vpr|.`query`, with index |i| counted from 0 over
+all items:
+              <ol>
+                <li>
+If |query|.`type` is not `QueryByExample`, or
+|query|.`credentialQuery`.`acceptedCryptosuites` does not name
+`anoncreds-2023`, continue with the next item. Let |cq| be
+|query|.`credentialQuery`.
+                </li>
+                <li>
+Let |groups| be an empty list. For each row of the following table whose
+member is present in |cq|, append to |groups| a map with the single member
+`$or`, whose value lists, for each entry of the member, a map with the single
+member <var>tag</var> set to that entry's <var>key</var>:
+                  <table class="simple">
+                    <thead><tr><th>Member</th><th>Key</th><th>Tag</th></tr></thead>
+                    <tbody>
+                      <tr><td>`acceptedIssuers`</td><td>`issuer`</td><td>`issuer_id`</td></tr>
+                      <tr><td>`acceptedSchemas`</td><td>`schema`</td><td>`schema_id`</td></tr>
+                      <tr><td>`acceptedVerificationMethods`</td><td>`verificationMethod`</td><td>`cred_def_id`</td></tr>
+                    </tbody>
+                  </table>
+                </li>
+                <li>
+If |groups| is empty, there are no |restrictions|. If it has one entry, let
+|restrictions| be that entry. Otherwise, let |restrictions| be a map with the
+single member `$and` whose value is |groups|.
+                </li>
+                <li>
+If |cq|.`example`.`credentialSubject` is not a map, raise an error. For each
+member |name| with value |value|:
+                  <ol>
+                    <li>
+If |value| is the empty string, set |attributes|["q|i|-|name|"] to a map with
+`name` |name| and, if any, `restrictions` |restrictions|.
+                    </li>
+                    <li>
+Otherwise, if |value| is a non-empty map, then for each member |op| with value
+|bound|: if |op| is not one of `$gte`, `$gt`, `$lte`, `$lt`, or |bound| is not
+an integer from −2<sup>31</sup> to 2<sup>31</sup>−1, raise an error. Set
+|predicates|["q|i|-|name|-|suffix|"], where |suffix| is |op| without its
+leading `$`, to a map with `name` |name|, `p_type` `>=`, `>`, `<=`, or `<`
+for |op| respectively, `p_value` |bound|, and, if any, `restrictions`
+|restrictions|.
+                    </li>
+                    <li>
+Otherwise, raise an error.
+                    </li>
+                  </ol>
+                </li>
+              </ol>
+            </li>
+            <li>
+Return a map with `nonce` |vpr|.`challenge`, `name` `vcalm-exchange`,
+`version` `1.0`, `requested_attributes` |attributes|,
+`requested_predicates` |predicates|, and `non_revoked` a map with `to` |to|.
+            </li>
+          </ol>
+          <p class="note" title="issuer_id, not issuer_did">
+[[ANONCREDS-RS]] accepts the older `issuer_did` restriction only for legacy
+`did:sov` identifiers, so this algorithm uses `issuer_id`.
+          </p>
+        </section>
       </section>
     </section>
 
@@ -1675,6 +1930,32 @@ issuance files are in `multiCredential/badgeIssuance/`.
           data-include-format="text"></pre>
         <pre class="example nohighlight vector" title="Verification result"
           data-include="TestVectors/multiCredential/verifyResult.json"
+          data-include-format="text"></pre>
+      </section>
+
+      <section id="vector-vpr">
+        <h3>Presentation from a Verifiable Presentation Request</h3>
+        <p>
+The verifier asks, in a verifiable presentation request, for `name`,
+`degree`, and `age &gt;= 18` from the revocable degree credential, and for
+`role` from the employee badge (see [[[#presentation-exchange]]]). The
+verifier and the holder each run [[[#derive-presentation-request]]], with the
+times in `requestTimes.json`. The holder presents with its own request, and
+the verifier checks the presentation with its request and the status list of
+[[[#vector-revocation]]]. The credentials are those of
+[[[#vector-revocation]]] and `multiCredential/badgeIssuance/`.
+        </p>
+        <pre class="example nohighlight vector" title="Verifiable presentation request"
+          data-include="TestVectors/vprPresentation/verifiablePresentationRequest.json"
+          data-include-format="text"></pre>
+        <pre class="example nohighlight vector" title="Presentation request derived by the verifier"
+          data-include="TestVectors/vprPresentation/presentationRequest.json"
+          data-include-format="text"></pre>
+        <pre class="example nohighlight vector" title="Presentation"
+          data-include="TestVectors/vprPresentation/presentation.json"
+          data-include-format="text"></pre>
+        <pre class="example nohighlight vector" title="Verification result"
+          data-include="TestVectors/vprPresentation/verifyResult.json"
           data-include-format="text"></pre>
       </section>
 

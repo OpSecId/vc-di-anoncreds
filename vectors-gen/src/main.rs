@@ -4,10 +4,14 @@
 //! Usage:
 //!   vc-di-anoncreds-vectors generate <TestVectors dir>
 //!   vc-di-anoncreds-vectors verify   <TestVectors dir>
+//!   vc-di-anoncreds-vectors generate-vpr <TestVectors dir>
 //!
 //! `generate` runs every scenario with anoncreds-rs and writes each
 //! intermediate value. CL signatures and proofs are randomized, so a new run
 //! produces different bytes; every run is self-consistent.
+//!
+//! `generate-vpr` writes only `vprPresentation/`, from the keys and
+//! credentials already in the directory, so the other vectors do not change.
 //!
 //! `verify` reads the committed vectors back and checks that each presentation
 //! gives the recorded verification result, that each proofValue decodes to the
@@ -60,16 +64,21 @@ const REV_MAX: u32 = 8;
 const T_LIST_CREATED: u64 = 1_767_225_600;
 const T_ISSUED: u64 = T_LIST_CREATED + 60;
 const T_REVOKED: u64 = T_LIST_CREATED + 3_600;
+// When the verifier and the holder each derive the presentation request in
+// vprPresentation. The holder does not know the verifier's time.
+const T_VERIFIER_REQUEST: u64 = T_LIST_CREATED + 600;
+const T_HOLDER_REQUEST: u64 = T_LIST_CREATED + 900;
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     if args.len() != 3 {
-        eprintln!("usage: {} (generate|verify) <TestVectors dir>", args[0]);
+        eprintln!("usage: {} (generate|generate-vpr|verify) <TestVectors dir>", args[0]);
         std::process::exit(2);
     }
     let dir = PathBuf::from(&args[2]);
     match args[1].as_str() {
         "generate" => generate(&dir),
+        "generate-vpr" => generate_vpr(&dir),
         "verify" => {
             let failures = check(&dir);
             if failures > 0 {
@@ -800,6 +809,182 @@ fn generate(out: &Path) {
         println!("{n}: {r}");
     }
     println!("{}", serde_json::to_string_pretty(&summary).unwrap());
+    generate_vpr(out);
+}
+
+// ---------------------------------------------------------------- VPR mapping
+
+/// Derive Presentation Request: maps the `QueryByExample` items for
+/// `anoncreds-2023` in a VCALM verifiable presentation request to an
+/// AnonCreds presentation request. `to` is the end of the non-revocation
+/// interval; the verifier uses the time it created the request.
+fn derive_pres_request(vpr: &Value, to: u64) -> Result<Value, String> {
+    let nonce = vpr["challenge"].as_str().ok_or("challenge missing")?;
+    if nonce.is_empty() || !nonce.bytes().all(|b| b.is_ascii_digit()) {
+        return Err("challenge is not a decimal string".into());
+    }
+    let mut attrs = serde_json::Map::new();
+    let mut preds = serde_json::Map::new();
+    let queries = vpr["query"].as_array().ok_or("query missing")?;
+    for (i, q) in queries.iter().enumerate() {
+        // Other queries, such as DIDAuthentication, are not for this
+        // cryptosuite; they keep their index but add nothing.
+        let cq = &q["credentialQuery"];
+        let anoncreds = cq["acceptedCryptosuites"].as_array().is_some_and(|suites| {
+            suites.iter().any(|s| s["cryptosuite"] == "anoncreds-2023" || *s == "anoncreds-2023")
+        });
+        if q["type"] != "QueryByExample" || !anoncreds {
+            continue;
+        }
+        let mut groups = vec![];
+        for (member, key, tag) in [
+            ("acceptedIssuers", "issuer", "issuer_id"),
+            ("acceptedSchemas", "schema", "schema_id"),
+            ("acceptedVerificationMethods", "verificationMethod", "cred_def_id"),
+        ] {
+            if let Some(list) = cq[member].as_array() {
+                let alts: Vec<Value> = list.iter().map(|e| json!({ tag: e[key] })).collect();
+                groups.push(json!({ "$or": alts }));
+            }
+        }
+        let restrictions = match groups.len() {
+            0 => None,
+            1 => Some(groups.remove(0)),
+            _ => Some(json!({ "$and": groups })),
+        };
+        let subject = cq["example"]["credentialSubject"]
+            .as_object()
+            .ok_or(format!("query {i} has no example.credentialSubject"))?;
+        for (name, value) in subject {
+            let mut entry = json!({ "name": name });
+            if let Some(r) = &restrictions {
+                entry["restrictions"] = r.clone();
+            }
+            match value {
+                Value::String(s) if s.is_empty() => {
+                    attrs.insert(format!("q{i}-{name}"), entry);
+                }
+                Value::Object(ops) if !ops.is_empty() => {
+                    for (op, bound) in ops {
+                        let p_type = match op.as_str() {
+                            "$gte" => ">=",
+                            "$gt" => ">",
+                            "$lte" => "<=",
+                            "$lt" => "<",
+                            _ => return Err(format!("unknown operator {op}")),
+                        };
+                        let bound = bound
+                            .as_i64()
+                            .filter(|b| i32::try_from(*b).is_ok())
+                            .ok_or(format!("bound of {name} {op} is not a 32-bit integer"))?;
+                        let mut e = entry.clone();
+                        e["p_type"] = json!(p_type);
+                        e["p_value"] = json!(bound);
+                        preds.insert(format!("q{i}-{name}-{}", &op[1..]), e);
+                    }
+                }
+                _ => return Err(format!("unsupported value for {name}")),
+            }
+        }
+    }
+    Ok(json!({
+        "nonce": nonce,
+        "name": "vcalm-exchange",
+        "version": "1.0",
+        "requested_attributes": attrs,
+        "requested_predicates": preds,
+        "non_revoked": { "to": to },
+    }))
+}
+
+fn sample_vpr(challenge: &str) -> Value {
+    json!({
+        "query": [{
+            "type": "QueryByExample",
+            "credentialQuery": {
+                "reason": "Show your degree and prove that you are 18 or older.",
+                "example": {
+                    "credentialSubject": { "name": "", "degree": "", "age": { "$gte": 18 } }
+                },
+                "acceptedIssuers": [{ "issuer": UNI_ISSUER }],
+                "acceptedSchemas": [{ "schema": DEGREE_SCHEMA_ID }],
+                "acceptedVerificationMethods": [{ "verificationMethod": DEGREE_REV_CRED_DEF_ID }],
+                "acceptedCryptosuites": [{ "cryptosuite": "anoncreds-2023" }]
+            }
+        }, {
+            "type": "QueryByExample",
+            "credentialQuery": {
+                "reason": "Show your role.",
+                "example": { "credentialSubject": { "role": "" } },
+                "acceptedIssuers": [{ "issuer": EMP_ISSUER }],
+                "acceptedCryptosuites": [{ "cryptosuite": "anoncreds-2023" }]
+            }
+        }],
+        "challenge": challenge
+    })
+}
+
+/// Writes `vprPresentation/` from the keys and credentials already in `out`.
+fn generate_vpr(out: &Path) {
+    let keys = out.join("keys");
+    let d = out.join("vprPresentation");
+    if d.exists() {
+        fs::remove_dir_all(&d).unwrap();
+    }
+    let ls = read_json(&keys.join("holderLinkSecret.json"));
+    let link_secret = LinkSecret::try_from(ls["linkSecret"].as_str().unwrap()).unwrap();
+    let load_cred = |p: &str| -> W3CCredential {
+        let mut v = read_json(&out.join(p));
+        swap_context(&mut v, false);
+        from_json(&v)
+    };
+    let degree_cred = load_cred("revocation/processedCredential.json");
+    let badge_cred = load_cred("multiCredential/badgeIssuance/processedCredential.json");
+    let rev_state: anoncreds::types::CredentialRevocationState =
+        from_json(&read_json(&out.join("revocation/revocationState.json")));
+    let list1: RevocationStatusList = from_json(&read_json(&out.join("revocation/statusListIssued.json")));
+    let rev_def: RevocationRegistryDefinition = from_json(&read_json(&keys.join("degreeRevRegDef.json")));
+    let (schemas, cred_defs) = load_public(&keys);
+
+    let nonce = verifier::generate_nonce().unwrap().to_string();
+    let vpr = sample_vpr(&nonce);
+    write_json(&d, "verifiablePresentationRequest.json", &vpr);
+    let verifier_req_json = derive_pres_request(&vpr, T_VERIFIER_REQUEST).unwrap();
+    let holder_req_json = derive_pres_request(&vpr, T_HOLDER_REQUEST).unwrap();
+    let verifier_req: PresentationRequest = from_json(&verifier_req_json);
+    let holder_req: PresentationRequest = from_json(&holder_req_json);
+    write_json(&d, "presentationRequest.json", &verifier_req);
+    write_json(&d, "holderPresentationRequest.json", &holder_req);
+    write_json(&d, "requestTimes.json", &json!({
+        "verifier": T_VERIFIER_REQUEST, "holder": T_HOLDER_REQUEST
+    }));
+
+    let vp = present(&d, &holder_req, &[
+        Present { cred: &degree_cred, revealed: &["q0-name", "q0-degree"], unrevealed: &[],
+                  predicates: &["q0-age-gte"], timestamp: Some(T_ISSUED), rev_state: Some(&rev_state) },
+        Present { cred: &badge_cred, revealed: &["q1-role"], unrevealed: &[],
+                  predicates: &[], timestamp: None, rev_state: None },
+    ], &link_secret, &schemas, &cred_defs);
+    let rev_defs = HashMap::from([(RevocationRegistryDefinitionId::new(DEGREE_REV_REG_ID).unwrap(), rev_def)]);
+    let r = verify_vp(&vp, &verifier_req, &schemas, &cred_defs, Some(&rev_defs), Some(vec![list1]));
+    write_json(&d, "verifyResult.json", &json!({ "result": r }));
+    println!("vprPresentation: {r}");
+}
+
+fn load_public(keys: &Path) -> (HashMap<SchemaId, Schema>, HashMap<CredentialDefinitionId, CredentialDefinition>) {
+    let load_schema = |n: &str| -> Schema { from_json(&read_json(&keys.join(n))) };
+    let load_cd = |n: &str| -> CredentialDefinition { from_json(&read_json(&keys.join(n))) };
+    (
+        HashMap::from([
+            (SchemaId::new(DEGREE_SCHEMA_ID).unwrap(), load_schema("degreeSchema.json")),
+            (SchemaId::new(BADGE_SCHEMA_ID).unwrap(), load_schema("badgeSchema.json")),
+        ]),
+        HashMap::from([
+            (CredentialDefinitionId::new(DEGREE_CRED_DEF_ID).unwrap(), load_cd("degreeCredDef.json")),
+            (CredentialDefinitionId::new(DEGREE_REV_CRED_DEF_ID).unwrap(), load_cd("degreeRevocableCredDef.json")),
+            (CredentialDefinitionId::new(BADGE_CRED_DEF_ID).unwrap(), load_cd("badgeCredDef.json")),
+        ]),
+    )
 }
 
 // ---------------------------------------------------------------- verify
@@ -897,6 +1082,22 @@ fn check(dir: &Path) -> usize {
         ok(&format!("negative/{name}"), json!(r) == case["anoncredsRs"],
            format!("got {r}, recorded {}", case["anoncredsRs"]));
     }
+    // Derive Presentation Request.
+    let d = dir.join("vprPresentation");
+    let vpr = read_json(&d.join("verifiablePresentationRequest.json"));
+    let times = read_json(&d.join("requestTimes.json"));
+    for (who, file) in [("verifier", "presentationRequest.json"), ("holder", "holderPresentationRequest.json")] {
+        let got = derive_pres_request(&vpr, times[who].as_u64().unwrap()).unwrap();
+        let req: PresentationRequest = from_json(&got);
+        ok(&format!("vprPresentation derive {who}"),
+           serde_json::to_value(&req).unwrap() == read_json(&d.join(file)), String::new());
+    }
+    let req: PresentationRequest = from_json(&read_json(&d.join("presentationRequest.json")));
+    let r = verify_vp(&read_json(&d.join("presentation.json")), &req, &schemas, &cred_defs,
+        Some(&rev_defs), Some(lists(&["revocation/statusListIssued.json"])));
+    let want = read_json(&d.join("verifyResult.json"))["result"].clone();
+    ok("vprPresentation verify", json!(r) == want, format!("got {r}, want {want}"));
+
     let d = dir.join("negative/retypedRevealedInteger");
     let req: PresentationRequest = from_json(&read_json(&d.join("presentationRequest.json")));
     let want = read_json(&d.join("verifyResult.json"));

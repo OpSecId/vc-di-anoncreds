@@ -1,0 +1,61 @@
+{
+  "query": [
+    {
+      "type": "QueryByExample",
+      "credentialQuery": {
+        "reason": "Show your degree and prove that you are 18 or older.",
+        "example": {
+          "credentialSubject": {
+            "name": "",
+            "degree": "",
+            "age": {
+              "$gte": 18
+            }
+          }
+        },
+        "acceptedIssuers": [
+          {
+            "issuer": "did:example:university"
+          }
+        ],
+        "acceptedSchemas": [
+          {
+            "schema": "did:example:university/anoncreds/v0/SCHEMA/degree/1.0"
+          }
+        ],
+        "acceptedVerificationMethods": [
+          {
+            "verificationMethod": "did:example:university/anoncreds/v0/CLAIM_DEF/degree/revocable"
+          }
+        ],
+        "acceptedCryptosuites": [
+          {
+            "cryptosuite": "anoncreds-2023"
+          }
+        ]
+      }
+    },
+    {
+      "type": "QueryByExample",
+      "credentialQuery": {
+        "reason": "Show your role.",
+        "example": {
+          "credentialSubject": {
+            "role": ""
+          }
+        },
+        "acceptedIssuers": [
+          {
+            "issuer": "did:example:employer"
+          }
+        ],
+        "acceptedCryptosuites": [
+          {
+            "cryptosuite": "anoncreds-2023"
+          }
+        ]
+      }
+    }
+  ],
+  "challenge": "560633294024402666459342"
+}

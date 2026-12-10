@@ -1,0 +1,114 @@
+{
+  "nonce": "560633294024402666459342",
+  "name": "vcalm-exchange",
+  "version": "1.0",
+  "requested_attributes": {
+    "q0-name": {
+      "name": "name",
+      "restrictions": {
+        "$and": [
+          {
+            "$or": [
+              {
+                "issuer_id": "did:example:university"
+              }
+            ]
+          },
+          {
+            "$or": [
+              {
+                "schema_id": "did:example:university/anoncreds/v0/SCHEMA/degree/1.0"
+              }
+            ]
+          },
+          {
+            "$or": [
+              {
+                "cred_def_id": "did:example:university/anoncreds/v0/CLAIM_DEF/degree/revocable"
+              }
+            ]
+          }
+        ]
+      },
+      "non_revoked": null
+    },
+    "q0-degree": {
+      "name": "degree",
+      "restrictions": {
+        "$and": [
+          {
+            "$or": [
+              {
+                "issuer_id": "did:example:university"
+              }
+            ]
+          },
+          {
+            "$or": [
+              {
+                "schema_id": "did:example:university/anoncreds/v0/SCHEMA/degree/1.0"
+              }
+            ]
+          },
+          {
+            "$or": [
+              {
+                "cred_def_id": "did:example:university/anoncreds/v0/CLAIM_DEF/degree/revocable"
+              }
+            ]
+          }
+        ]
+      },
+      "non_revoked": null
+    },
+    "q1-role": {
+      "name": "role",
+      "restrictions": {
+        "$or": [
+          {
+            "issuer_id": "did:example:employer"
+          }
+        ]
+      },
+      "non_revoked": null
+    }
+  },
+  "requested_predicates": {
+    "q0-age-gte": {
+      "name": "age",
+      "p_type": ">=",
+      "p_value": 18,
+      "restrictions": {
+        "$and": [
+          {
+            "$or": [
+              {
+                "issuer_id": "did:example:university"
+              }
+            ]
+          },
+          {
+            "$or": [
+              {
+                "schema_id": "did:example:university/anoncreds/v0/SCHEMA/degree/1.0"
+              }
+            ]
+          },
+          {
+            "$or": [
+              {
+                "cred_def_id": "did:example:university/anoncreds/v0/CLAIM_DEF/degree/revocable"
+              }
+            ]
+          }
+        ]
+      },
+      "non_revoked": null
+    }
+  },
+  "non_revoked": {
+    "from": null,
+    "to": 1767226500
+  },
+  "ver": "1.0"
+}
