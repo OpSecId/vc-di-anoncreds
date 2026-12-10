@@ -232,9 +232,13 @@ Specifically, all relevant normative statements in Sections
         <p>
 A <dfn class="lint-ignore">conforming issuer implementation</dfn> produces
 [=base proofs=] by running [[[#create-base-proof]]].
+        </p>
+        <p>
 A <dfn class="lint-ignore">conforming holder implementation</dfn> processes
 [=base proofs=] by running [[[#process-base-proof]]] and produces derived
 proofs by running [[[#create-derived-proof]]].
+        </p>
+        <p>
 A <dfn class="lint-ignore">conforming verifier implementation</dfn> verifies
 derived proofs by running [[[#verify-derived-proof]]].
         </p>
@@ -365,9 +369,12 @@ its own context, rely on
 this document use the undefined-terms context.
         </p>
         <p class="note" title="Unprotected properties">
-The CL signature does not cover `@context`, `type`, `issuer`, `id`, or
-`validFrom`. Whoever presents a credential can change them without breaking
-the proof. [[[#uncovered-properties]]] says what a verifier does about that.
+The CL signature covers only the encoded values of `credentialSubject`, the
+[=link secret=], and, for a revocable credential, its revocation index. Whoever
+presents a credential can change any other property, such as `@context`,
+`type`, `issuer`, `id`, or `validFrom`, without breaking the proof.
+[[[#uncovered-properties]]] says which of these the cryptosuite checks in other
+ways and what a verifier does about the rest.
 This cryptosuite defines no JSON-LD terms of its own. The proof terms come
 from the protected Verifiable Credentials v2.0 context.
         </p>
@@ -387,6 +394,199 @@ and `proof`.
         <pre class="example nohighlight vector" title="A credential with a base proof"
           data-include="TestVectors/base/processedCredential.json"
           data-include-format="text"></pre>
+      </section>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="data-exchange" class="informative">
+      <h2>Data Exchange</h2>
+      <p>
+An [=issuer=] and a [=holder=] exchange more than a credential when they use
+this cryptosuite. The issuer sends a credential offer and the holder answers
+with a credential request before [[[#create-base-proof]]] can run. This section
+shows how to carry these messages in an exchange defined by [[VCALM]], using
+the `credentialOffer` member of a verifiable presentation request and the
+<a data-cite="VC-DATA-MODEL-2.1#defn-exchangeData">`exchangeData`</a>
+property of a [=verifiable presentation=] [[VC-DATA-MODEL-2.1]].
+      </p>
+
+      <section id="issuance-exchange">
+        <h3>Issuance</h3>
+        <p>
+An issuance exchange has the following steps. Each example shows the body of
+one HTTP message sent to or from the exchange URL. Long values are shortened
+with `...`; the full values are in [[[#vector-base-proof]]].
+        </p>
+        <ol>
+          <li>
+The holder starts the exchange by sending an HTTP POST to the exchange URL with
+an empty JSON object (`{}`) as the body.
+          </li>
+          <li>
+The workflow service responds with a verifiable presentation request. Its
+`credentialOffer` names the `anoncreds-2023` cryptosuite. The offered
+`credential` can include `credentialSubject` to show the holder the values it
+will receive, since the AnonCreds credential offer carries none. The
+`exchangeData` member of the offer holds the AnonCreds credential offer
+[[ANONCREDS-SPEC]]: the [=schema=] ID, the [=credential definition=] ID, the
+key correctness proof, and a `nonce`.
+          </li>
+          <li>
+The holder checks the key correctness proof (see [[[#key-correctness]]]) and
+creates a credential request with its [=link secret=]. It keeps the credential
+request metadata for the last step. It sends a [=verifiable presentation=]
+whose `exchangeData` has a `credentialOffer` member, naming the part of the
+request it answers. It is an array with one entry for each offer item the
+holder accepts. Each entry holds the `group` of the item and, in
+`credentialRequest`, the credential request for it. The workflow service
+matches each entry to its offer item by the `cred_def_id` and `nonce` of the
+credential request.
+          </li>
+          <li>
+The workflow service runs [[[#create-base-proof]]] with the offer it sent and
+the request it received. It responds with a [=verifiable presentation=] that
+holds the issued credential.
+          </li>
+          <li>
+The holder runs [[[#process-base-proof]]] on the credential before storing it.
+If the offer included `credentialSubject`, the holder compares it with the
+`credentialSubject` of the issued credential and rejects the credential if they
+differ. The CL protocol does not bind the issuer to the values it showed in
+the offer.
+          </li>
+        </ol>
+
+        <pre class="example nohighlight"
+          title="Workflow service response with an AnonCreds credential offer (step 2)">
+{
+  "verifiablePresentationRequest": {
+    "credentialOffer": [{
+      "mediaType": "application/vc",
+      "group": "UniversityDegree",
+      "credential": {
+        "@context": [
+          "https://www.w3.org/ns/credentials/v2",
+          "https://www.w3.org/ns/credentials/undefined-terms/v2"
+        ],
+        "type": ["VerifiableCredential"],
+        "credentialSubject": {
+          "name": "Alice Garcia",
+          "degree": "Bachelor of Science",
+          "major": "Computer Science",
+          "year": 2020,
+          "age": 28
+        },
+        "proof": [{
+          "type": "DataIntegrityProof",
+          "cryptosuite": "anoncreds-2023"
+        }]
+      },
+      "exchangeData": {
+        "schema_id": "did:example:university/anoncreds/v0/SCHEMA/degree/1.0",
+        "cred_def_id": "did:example:university/anoncreds/v0/CLAIM_DEF/degree/default",
+        "key_correctness_proof": {
+          "c": "3344257035350675091488005596698602169109970070985...",
+          "xz_cap": "4617256807188511989060334495034912123411565985...",
+          "xr_cap": [["master_secret", "609629461860358559676909408..."], ...]
+        },
+        "nonce": "538474965256174858068196"
+      }
+    }]
+  }
+}
+        </pre>
+
+        <pre class="example nohighlight"
+          title="Holder presentation with an AnonCreds credential request (step 3)">
+{
+  "verifiablePresentation": {
+    "@context": [
+      "https://www.w3.org/ns/credentials/v2",
+      "https://www.w3.org/ns/credentials/undefined-terms/v2"
+    ],
+    "type": ["VerifiablePresentation"],
+    "exchangeData": {
+      "credentialOffer": [{
+        "group": "UniversityDegree",
+        "credentialRequest": {
+          "entropy": "test-vector-entropy",
+          "cred_def_id": "did:example:university/anoncreds/v0/CLAIM_DEF/degree/default",
+          "blinded_ms": {
+            "u": "830978470979470381300763839165777371841102207691...",
+            "ur": null,
+            "hidden_attributes": ["master_secret"],
+            "committed_attributes": {}
+          },
+          "blinded_ms_correctness_proof": {
+            "c": "6522437594550206361141558590318996969343205022647...",
+            "v_dash_cap": "98824463149244773742454455321449809474715...",
+            "m_caps": {"master_secret": "131603990835112397381330949..."},
+            "r_caps": {}
+          },
+          "nonce": "790676556114706858750567"
+        }
+      }]
+    }
+  }
+}
+        </pre>
+
+        <pre class="example nohighlight"
+          title="Workflow service response with the issued credential (step 4)">
+{
+  "verifiablePresentation": {
+    "@context": ["https://www.w3.org/ns/credentials/v2"],
+    "type": ["VerifiablePresentation"],
+    "verifiableCredential": [{
+      "@context": [
+        "https://www.w3.org/ns/credentials/v2",
+        "https://www.w3.org/ns/credentials/undefined-terms/v2"
+      ],
+      "type": ["VerifiableCredential"],
+      "issuer": "did:example:university",
+      "credentialSubject": {
+        "name": "Alice Garcia",
+        "degree": "Bachelor of Science",
+        "major": "Computer Science",
+        "year": 2020,
+        "age": 28
+      },
+      "proof": [{
+        "cryptosuite": "anoncreds-2023",
+        "type": "DataIntegrityProof",
+        "proofPurpose": "assertionMethod",
+        "verificationMethod": "did:example:university/anoncreds/v0/CLAIM_DEF/degree/default",
+        "proofValue": "ukgGEqXNjaGVtYV9pZNk1ZGlkOmV4YW1wbGU6dW5pdmVyc2l0eS9h..."
+      }]
+    }]
+  }
+}
+        </pre>
+
+        <p class="note" title="No proof on the exchange presentations">
+The presentations in steps 3 and 4 carry no proof. The credential request is
+bound to the offer by its `nonce` and to the holder by the blinded [=link
+secret=], and the issued credential carries its own base proof. A workflow
+can still ask the holder for other presentations, such as a
+`DIDAuthentication` query, in the same request. A `credentialSubject` in the
+offer reveals the attribute values to anyone who can read the response to the
+exchange URL, so a workflow service that includes one needs to keep the exchange
+URL secret.
+        </p>
+
+        <p class="issue" title="exchangeData in a credential offer">
+[[VCALM]] does not define an `exchangeData` member for the items of
+`credentialOffer`. This section uses one so that the AnonCreds credential offer
+travels with the offer it describes. It mirrors the `exchangeData` property of
+a [=verifiable presentation=] [[VC-DATA-MODEL-2.1]].
+        </p>
+
+        <p class="issue" title="Context that defines exchangeData">
+[[VC-DATA-MODEL-2.1]] defines the `exchangeData` term, with type `@json`, in
+its v2.1 context. That context is not yet published at a stable URL, so the
+examples use the `https://www.w3.org/ns/credentials/undefined-terms/v2`
+context instead.
+        </p>
       </section>
     </section>
 
